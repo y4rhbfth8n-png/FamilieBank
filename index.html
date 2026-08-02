@@ -1,127 +1,176 @@
 <!doctype html>
 <html lang="de">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>Familienkonto — Modern</title>
-  <meta name="description" content="Familienkonto - modern, mobiloptimiert">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="fresh-style-modern.css">
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12/dist/d3-sankey.min.js"></script>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Familienkonto — Preview (Dark)</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;600;800&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.3.0/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3@7/dist/d3.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/d3-sankey@0.12/dist/d3-sankey.min.js"></script>
+<style>
+:root{--bg:#071025;--card:#07172a;--muted:#9aa7bd;--accent:#00e596;--accent2:#60a5fa;--glass:rgba(255,255,255,0.03);--radius:14px}
+*{box-sizing:border-box}
+body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto; background:linear-gradient(180deg,#050913,var(--bg));color:#e6eef8;-webkit-font-smoothing:antialiased;padding:18px}
+.app{max-width:980px;margin:0 auto}
+.topbar{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:46px;height:46px;border-radius:12px;background:linear-gradient(135deg,var(--accent2),#7c3aed);display:flex;align-items:center;justify-content:center;color:#031025;font-weight:800}
+h1{font-size:18px;margin:0}
+.subtitle{color:var(--muted);font-size:13px}
+.actions{display:flex;gap:8px}
+.icon{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:8px;border-radius:10px;color:var(--muted)}
+.grid{display:grid;grid-template-columns:2fr 1fr;gap:14px;margin-top:14px}
+.left{display:flex;flex-direction:column;gap:14px}
+.card{background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));padding:14px;border-radius:14px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+.row{display:flex;gap:10px;align-items:center}
+.bigNumber{font-size:28px;font-weight:700;color:white}
+.kontocard{display:flex;justify-content:space-between;align-items:center;padding:12px;border-radius:12px;background:linear-gradient(90deg, rgba(255,255,255,0.01), rgba(255,255,255,0.02));border:1px solid rgba(255,255,255,0.02)}
+.primaryBtn{background:linear-gradient(90deg,var(--accent),var(--accent2));border:none;color:#001022;padding:10px 14px;border-radius:12px;font-weight:700}
+.input{background:transparent;border:1px solid rgba(255,255,255,0.04);padding:10px;border-radius:10px;color:var(--muted)}
+.list .item{display:flex;justify-content:space-between;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,0.02)}
+.small{font-size:13px;color:var(--muted)}
+.viz{display:flex;gap:12px;align-items:center}
+canvas{background:transparent}
+.sankey{width:100%;height:200px}
+.footer{text-align:center;color:var(--muted);margin-top:18px;font-size:12px}
+@media (max-width:800px){.grid{grid-template-columns:1fr}.viz{flex-direction:column}}
+</style>
 </head>
 <body>
-  <div class="app">
-    <header class="topbar">
-      <div class="brand">
-        <div class="logo">
-          <svg width="34" height="34" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden>
-            <rect x="2" y="3" width="20" height="18" rx="6" fill="url(#g)"/>
-            <defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#60A5FA"/><stop offset="1" stop-color="#7C3AED"/></linearGradient></defs>
-          </svg>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo">FB</div>
+      <div>
+        <h1>Familienkonto</h1>
+        <div class="subtitle">Preview — Dark Trade‑Republic Style</div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="icon" onclick="demoAdd()">＋</button>
+      <button class="icon" onclick="demoReset()">⟳</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <div class="left">
+      <div class="card">
+        <div class="row" style="justify-content:space-between">
+          <div>
+            <div class="small">Gesamte Einnahmen</div>
+            <div class="bigNumber" id="total">0 €</div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px;align-items:flex-end">
+            <div class="kontocard" style="width:220px;margin-bottom:8px">
+              <div class="small">Gemeinschaft</div>
+              <div id="gemeinschaftSmall">0 €</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button class="primaryBtn" onclick="openAdd()">Einnahme</button>
+              <button class="icon" onclick="toggleDemo()">⚡</button>
+            </div>
+          </div>
         </div>
-        <div>
-          <h1>Familienkonto</h1>
-          <p class="muted">Schnell. Klar. Modern.</p>
+        <div style="margin-top:12px">
+          <div class="small">Konten</div>
+          <div style="display:flex;gap:10px;margin-top:8px">
+            <div class="kontocard" style="flex:1"><div class="small">Tamara</div><div id="tamaraSmall">0 €</div></div>
+            <div class="kontocard" style="flex:1"><div class="small">Andreas</div><div id="andreasSmall">0 €</div></div>
+          </div>
         </div>
       </div>
-      <div class="actions">
-        <button id="saveBtn" class="icon" title="Speichern">💾</button>
-        <button id="resetBtn" class="icon" title="Zurücksetzen">🧹</button>
+
+      <div class="card">
+        <div class="row" style="justify-content:space-between;align-items:center">
+          <div><strong>Einnahmen (Beispiel)</strong></div>
+          <div class="small">Doppelklick zum Edit</div>
+        </div>
+        <div class="list" id="incomeList" style="margin-top:10px">
+          <!-- items -->
+        </div>
       </div>
-    </header>
 
-    <main>
-      <section class="balances">
-        <div class="card big card-hero">
-          <div class="heroRow">
-            <div>
-              <h2 id="totalLabel">Gesamt</h2>
-              <div id="total" class="amount">0 €</div>
-            </div>
-            <div class="avatars">
-              <div class="avatar">T</div>
-              <div class="avatar">A</div>
-            </div>
+      <div class="card viz">
+        <div style="flex:1">
+          <canvas id="pie" width="200" height="200"></canvas>
+        </div>
+        <div class="sankey card" id="flowViz" style="padding:8px"></div>
+      </div>
+    </div>
+
+    <aside>
+      <div class="card" style="width:320px">
+        <h3 style="margin:0 0 8px 0">Schnelle Aktionen</h3>
+        <div class="row" style="flex-direction:column">
+          <input id="quickLabel" class="input" placeholder="Bezeichnung">
+          <input id="quickAmount" class="input" placeholder="Betrag" type="number">
+          <button class="primaryBtn" style="margin-top:8px" onclick="quickAdd()">Hinzufügen</button>
+          <div style="margin-top:10px" class="small">Verteilung erfolgt anteilig über Vollzeitgehälter</div>
+        </div>
+      </div>
+
+      <div class="card" style="width:320px;margin-top:12px">
+        <h4 style="margin:0 0 8px 0">Vollzeitgehalt (für Verteilung)</h4>
+        <div class="row" style="gap:8px">
+          <div style="flex:1">
+            <div class="small">Tamara</div>
+            <input id="ftTam" class="input" value="40000" type="number">
+          </div>
+          <div style="flex:1">
+            <div class="small">Andreas</div>
+            <input id="ftAnd" class="input" value="45000" type="number">
           </div>
         </div>
-
-        <div class="card small">
-          <h3>Gemeinschaft</h3>
-          <div id="gemeinschaft" class="amount">0 €</div>
-        </div>
-        <div class="card small">
-          <h3>Tamara</h3>
-          <div id="tamara" class="amount">0 €</div>
-        </div>
-        <div class="card small">
-          <h3>Andreas</h3>
-          <div id="andreas" class="amount">0 €</div>
-        </div>
-      </section>
-
-      <section class="card inputs">
-        <h2>Einnahmen</h2>
-        <div class="row formRow">
-          <select id="incomeType" class="input"> 
-            <option value="teilzeit">Teilzeitgehalt</option>
-            <option value="elterngeld">Elterngeld</option>
-            <option value="kindergeld">Kindergeld</option>
-            <option value="other">Sonstiges</option>
-          </select>
-          <input id="incomeLabel" class="input" placeholder="Bezeichnung">
-          <input id="incomeAmount" class="input" type="number" step="0.01" placeholder="Betrag">
-          <button id="addIncome" class="primary">Einnahme</button>
-        </div>
-        <div id="incomeList" class="list"></div>
-      </section>
-
-      <section class="card settings">
-        <h2>Verteilung & Ausgleich</h2>
-        <div class="row">
-          <div class="col">
-            <label>Vollzeitgehalt Tamara</label>
-            <input id="fulltimeTamara" type="number" class="input" placeholder="z. B. 40000">
-          </div>
-          <div class="col">
-            <label>Vollzeitgehalt Andreas</label>
-            <input id="fulltimeAndreas" type="number" class="input" placeholder="z. B. 45000">
-          </div>
-        </div>
-
-        <div class="row extrasRow">
-          <div class="col">
-            <input id="extraTamaraLabel" class="input" placeholder="Sonderausgleich Label">
-            <input id="extraTamaraAmount" class="input" type="number" placeholder="Betrag">
-            <button id="addExtraTamara" class="ghost">＋ Tamara</button>
-          </div>
-          <div class="col">
-            <input id="extraAndreasLabel" class="input" placeholder="Sonderausgleich Label">
-            <input id="extraAndreasAmount" class="input" type="number" placeholder="Betrag">
-            <button id="addExtraAndreas" class="ghost">＋ Andreas</button>
-          </div>
-        </div>
-
-        <div class="row distributeRow">
-          <input id="distributeAmount" class="input" type="number" placeholder="Betrag vom Gemeinschaftskonto">
-          <button id="distributeBtn" class="primary ghost">Verteilen</button>
-        </div>
-      </section>
-
-      <section class="card viz">
-        <h2>Visualisierung</h2>
-        <div class="vizRow">
-          <canvas id="pie" aria-label="Aufteilung"></canvas>
-          <div id="sankey" class="sankey" aria-hidden="false"></div>
-        </div>
-      </section>
-
-    </main>
-
-    <footer>Familienkonto · Modern</footer>
+      </div>
+    </aside>
   </div>
-  <script src="fresh-script-modern.js" defer></script>
+
+  <div class="footer">Preview — nicht persistiert</div>
+</div>
+
+<script>
+const nf = new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:2});
+let state = { incomes: [ {id:'a',label:'Teilzeit T',amount:2500}, {id:'b',label:'Elterngeld',amount:300}, {id:'c',label:'Kindergeld',amount:200}], ft:{tam:40000,and:45000} };
+let demoOn=false;
+
+function render(){
+  const total = state.incomes.reduce((s,i)=>s+(i.amount||0),0);
+  const tamShare = state.ft.tam/(state.ft.tam+state.ft.and);
+  const tam = Math.round(((total) * tamShare) * 100)/100;
+  const and = Math.round(((total) * (1-tamShare)) * 100)/100;
+  document.getElementById('total').textContent = nf.format(total);
+  document.getElementById('gemeinschaftSmall').textContent = nf.format(Math.max(0,total - tam - and));
+  document.getElementById('tamaraSmall').textContent = nf.format(tam);
+  document.getElementById('andreasSmall').textContent = nf.format(and);
+  const list = document.getElementById('incomeList'); list.innerHTML='';
+  state.incomes.forEach(it=>{
+    const el = document.createElement('div'); el.className='item';
+    el.innerHTML = `<div style="display:flex;gap:8px"><input value="${it.label}" style="background:transparent;border:none;color:#cfeaff;width:140px" ondblclick="this.readOnly=false" onblur="this.readOnly=true;updateItem('${it.id}',this.value,null)">` +
+                   `</div><div style="display:flex;gap:8px;align-items:center"><input value="${it.amount}" style="background:transparent;border:none;color:#cfeaff;width:80px;text-align:right" ondblclick="this.readOnly=false" onblur="this.readOnly=true;updateItem('${it.id}',null,this.value)"><button onclick="removeItem('${it.id}')" style="background:transparent;border:none;color:#ff7b7b">✖</button></div>`;
+    list.appendChild(el);
+  });
+  updatePie([Math.max(0,total - tam - and), tam, and]);
+  renderSankey({total, tam, and});
+}
+
+function updateItem(id, label, amount){ const it = state.incomes.find(x=>x.id===id); if(!it) return; if(label!==null) it.label = label; if(amount!==null) it.amount = parseFloat(amount)||0; render(); }
+function removeItem(id){ state.incomes = state.incomes.filter(x=>x.id!==id); render(); }
+function quickAdd(){ const l = document.getElementById('quickLabel').value || 'Einnahme'; const a = parseFloat(document.getElementById('quickAmount').value)||0; if(!a) return alert('Betrag>0'); state.incomes.push({id:Math.random().toString(36).slice(2,9),label:l,amount:a}); render(); }
+function demoAdd(){ state.incomes.push({id:Math.random().toString(36).slice(2,9),label:'Demo',amount:Math.round(Math.random()*1000)}); render(); }
+function demoReset(){ state.incomes=[]; render(); }
+function openAdd(){ document.getElementById('quickLabel').focus(); }
+function toggleDemo(){ demoOn = !demoOn; if(demoOn){ demoTimer = setInterval(()=>{ demoAdd(); },800); } else { clearInterval(demoTimer); } }
+
+// Pie
+let pie=null; function updatePie(data){ if(!pie){ const ctx=document.getElementById('pie').getContext('2d'); pie = new Chart(ctx,{type:'doughnut',data:{labels:['Gemeinschaft','Tamara','Andreas'],datasets:[{data:data, backgroundColor:['#17374a','#fb7185','#34d399']} ]}, options:{plugins:{legend:{display:false}}}); } else { pie.data.datasets[0].data = data; pie.update(); } }
+
+// Sankey preview
+function renderSankey(b){ const el = document.getElementById('flowViz'); el.innerHTML=''; const nodes=[{name:'Einnahmen'},{name:'Gemeinschaft'},{name:'Tamara'},{name:'Andreas'}]; const links=[]; if(b.total>0) links.push({source:'Einnahmen',target:'Gemeinschaft',value:b.total}); if(b.tam>0) links.push({source:'Gemeinschaft',target:'Tamara',value:b.tam}); if(b.and>0) links.push({source:'Gemeinschaft',target:'Andreas',value:b.and}); const graph={nodes:nodes.map(d=>Object.assign({},d)), links:links.map(d=>Object.assign({},d))}; const map = new Map(graph.nodes.map((n,i)=>[n.name,i])); graph.links.forEach(l=>{ l.source = map.get(l.source); l.target = map.get(l.target); }); const sank = d3.sankey().nodeWidth(12).nodePadding(6).extent([[1,1],[el.clientWidth-1, el.clientHeight-1]]); sank(graph); const svg = d3.create('svg').attr('viewBox',`0 0 ${el.clientWidth || 420} ${el.clientHeight || 200}`).style('width','100%').style('height','100%'); svg.append('g').attr('fill','none').selectAll('path').data(graph.links).join('path').attr('d', d3.sankeyLinkHorizontal()).attr('stroke', d=>{ const t=graph.nodes[d.target].name; return t==='Tamara'?'#fb7185':t==='Andreas'?'#34d399':'#60a5fa'; }).attr('stroke-width', d=>Math.max(2,d.width)).attr('stroke-opacity',0.9).on('mouseover',(e,d)=>{ showTip(e,`${graph.nodes[d.source].name} → ${graph.nodes[d.target].name}: ${nf.format(d.value)}`); }).on('mousemove', e=>moveTip(e)).on('mouseout', hideTip);
+  const node = svg.append('g').selectAll('g').data(graph.nodes).join('g'); node.append('rect').attr('x', d=>d.x0).attr('y', d=>d.y0).attr('height', d=>Math.max(6,d.y1-d.y0)).attr('width', d=>Math.max(6,d.x1-d.x0)).attr('fill', d=>d.name==='Tamara'?'#fb7185':d.name==='Andreas'?'#34d399':d.name==='Gemeinschaft'?'#60a5fa':'#d1d5db').attr('stroke','rgba(255,255,255,0.03)'); node.append('text').attr('x', d=> d.x0 - 6).attr('y', d=> (d.y1 + d.y0)/2).attr('dy','0.35em').attr('text-anchor','end').text(d=>d.name).filter(d=> d.x0 < (el.clientWidth || 420)/2).attr('x', d=> d.x1 + 6).attr('text-anchor','start'); el.appendChild(svg.node()); if(!el._tip){ el._tip = document.createElement('div'); el._tip.className='sankey-tooltip'; el._tip.style.display='none'; el.appendChild(el._tip); } function showTip(ev,txt){ el._tip.style.display='block'; el._tip.textContent = txt; moveTip(ev);} function moveTip(ev){ const rect = el.getBoundingClientRect(); el._tip.style.left = (ev.clientX - rect.left + 10) + 'px'; el._tip.style.top = (ev.clientY - rect.top + 10) + 'px'; } function hideTip(){ el._tip.style.display='none'; }
+}
+
+render();
+</script>
 </body>
 </html>

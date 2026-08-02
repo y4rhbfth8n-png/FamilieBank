@@ -1,70 +1,83 @@
-(function(){
-  const LS='fresh-family-v2'; const nf = new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:2});
-  const $ = id => document.getElementById(id);
-  let state = { incomes: [], extras:{tamara:[],andreas:[]}, fulltime:{tamara:40000,andreas:45000}, distributed:[] };
-  const uid = (p='id')=>p+'_'+Math.random().toString(36).slice(2,9);
+// Mobile-friendly script: tap to edit (no double-click), inputs with input events, and localStorage persistence
+const nf = new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR',maximumFractionDigits:2});
+const STORAGE_KEY = 'familienkonto:modern:v1';
+let state = { incomes: [ {id:'a',label:'Teilzeit T',amount:2500}, {id:'b',label:'Elterngeld',amount:300}, {id:'c',label:'Kindergeld',amount:200}], ft:{tam:40000,and:45000} };
+let demoOn=false, demoTimer=null;
 
-  function load(){ try{ const r=localStorage.getItem(LS); if(r) state=JSON.parse(r);}catch(e){console.warn(e);} }
-  function save(){ localStorage.setItem(LS,JSON.stringify(state)); toast('Gespeichert'); }
+function load(){ try{ const raw = localStorage.getItem(STORAGE_KEY); if(raw) state = JSON.parse(raw); }catch(e){ console.warn('load failed',e);} }
+function save(){ try{ localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }catch(e){ console.warn('save failed',e);} }
 
-  function sumIncomes(){ return state.incomes.reduce((s,i)=>s+(parseFloat(i.amount)||0),0); }
-  function extrasSum(p){ return (state.extras[p]||[]).reduce((s,e)=>s+(parseFloat(e.amount)||0),0); }
-  function tamaraShare(){ const ft=parseFloat(state.fulltime.tamara)||0; const fa=parseFloat(state.fulltime.andreas)||0; const total=(ft+fa)||1; return ft/total; }
+function render(){
+  const total = state.incomes.reduce((s,i)=>s+(Number(i.amount)||0),0);
+  const ftSum = (Number(state.ft.tam)||0) + (Number(state.ft.and)||0) || 1;
+  const tamShare = (Number(state.ft.tam)||0) / ftSum;
+  const tam = Math.round(((total) * tamShare) * 100)/100;
+  const and = Math.round(((total) * (1-tamShare)) * 100)/100;
 
-  function computeBalances(){ const total=sumIncomes(); const tExtra=extrasSum('tamara'); const aExtra=extrasSum('andreas'); const distT = state.distributed.filter(d=>d.to==='tamara').reduce((s,d)=>s+(parseFloat(d.amount)||0),0); const distA = state.distributed.filter(d=>d.to==='andreas').reduce((s,d)=>s+(parseFloat(d.amount)||0),0); const shared = Math.max(0, total - (tExtra + aExtra)); const tam = tExtra + shared * tamaraShare() + distT; const and = aExtra + shared * (1 - tamaraShare()) + distA; const gemeinschaft = Math.max(0, total - tam - and); return { total, tam, and, gemeinschaft }; }
+  document.getElementById('total').textContent = nf.format(total);
+  document.getElementById('gemeinschaftSmall').textContent = nf.format(Math.max(0,total - tam - and));
+  document.getElementById('tamaraSmall').textContent = nf.format(tam);
+  document.getElementById('andreasSmall').textContent = nf.format(and);
 
-  function format(n){ return nf.format(n); }
+  const list = document.getElementById('incomeList'); list.innerHTML='';
+  state.incomes.forEach(it=>{
+    const el = document.createElement('div'); el.className='item';
 
-  function render(){
-    const list=$('incomeList'); list.innerHTML=''; if(state.incomes.length===0){ list.innerHTML='<p class="muted">Keine Einnahmen</p>'; }
-    state.incomes.forEach(i=>{
-      const el=document.createElement('div'); el.className='item';
-      const left=document.createElement('div'); left.style.display='flex'; left.style.gap='8px';
-      const lbl=document.createElement('input'); lbl.className='editable'; lbl.value=i.label; lbl.readOnly=true;
-      const amt=document.createElement('input'); amt.type='number'; amt.step='0.01'; amt.className='editable'; amt.value=i.amount; amt.readOnly=true;
-      lbl.addEventListener('dblclick',()=>{ lbl.readOnly=false; lbl.focus(); }); amt.addEventListener('dblclick',()=>{ amt.readOnly=false; amt.focus(); });
-      const commit=()=>{ i.label=lbl.value||i.label; i.amount=parseFloat(amt.value)||0; lbl.readOnly=true; amt.readOnly=true; save(); render(); };
-      lbl.addEventListener('blur',commit); amt.addEventListener('blur',commit); amt.addEventListener('keydown',e=>{ if(e.key==='Enter') commit(); });
-      left.appendChild(lbl); left.appendChild(amt);
-      const right=document.createElement('div'); const del=document.createElement('button'); del.textContent='✖'; del.onclick=()=>{ state.incomes=state.incomes.filter(x=>x.id!==i.id); save(); render(); };
-      right.appendChild(del); el.appendChild(left); el.appendChild(right); list.appendChild(el);
-    });
+    // left: label
+    const left = document.createElement('div'); left.style.display='flex'; left.style.gap='8px';
+    const label = document.createElement('input'); label.className='input'; label.value = it.label; label.style.minWidth='120px'; label.style.border='none'; label.style.padding='8px'; label.autocomplete='off';
+    label.addEventListener('input', (e)=>{ updateItem(it.id, {label: e.target.value}); });
+    left.appendChild(label);
 
-    $('fulltimeTamara').value = state.fulltime.tamara || '';
-    $('fulltimeAndreas').value = state.fulltime.andreas || '';
-    const b = computeBalances(); animateNumber('total', b.total); $('tamara').textContent = format(b.tam); $('andreas').textContent = format(b.and); $('gemeinschaft').textContent = format(b.gemeinschaft);
-    updateCharts(b);
-  }
+    // right: amount + remove
+    const right = document.createElement('div'); right.style.display='flex'; right.style.gap='8px'; right.style.alignItems='center';
+    const amount = document.createElement('input'); amount.className='input'; amount.value = it.amount; amount.type='number'; amount.inputMode='decimal'; amount.style.width='110px'; amount.style.textAlign='right'; amount.style.border='none';
+    amount.addEventListener('input', (e)=>{ updateItem(it.id, {amount: parseFloat(e.target.value)||0}); });
+    const btn = document.createElement('button'); btn.className='icon'; btn.textContent='✖'; btn.title='Löschen'; btn.onclick = ()=> removeItem(it.id);
+    right.appendChild(amount); right.appendChild(btn);
 
-  function setup(){
-    $('addIncome').addEventListener('click', ()=>{ const t=$('incomeType').value; const l=$('incomeLabel').value||t; const a=parseFloat($('incomeAmount').value)||0; if(a<=0){ alert('Betrag > 0'); return;} state.incomes.push({id:uid('i'),type:t,label:l,amount:a}); $('incomeLabel').value=''; $('incomeAmount').value=''; save(); render(); });
-    $('saveBtn').addEventListener('click', save);
-    $('resetBtn').addEventListener('click', ()=>{ if(confirm('Alles löschen?')){ state={incomes:[],extras:{tamara:[],andreas:[]},fulltime:{tamara:40000,andreas:45000},distributed:[]}; save(); render(); } });
+    el.appendChild(left); el.appendChild(right);
+    list.appendChild(el);
+  });
 
-    $('addExtraTamara').addEventListener('click', ()=>{ const l=$('extraTamaraLabel').value||'Sonder'; const a=parseFloat($('extraTamaraAmount').value)||0; if(a<=0){ alert('Betrag > 0'); return;} state.extras.tamara.push({id:uid('eT'),label:l,amount:a}); $('extraTamaraLabel').value=''; $('extraTamaraAmount').value=''; save(); render(); });
-    $('addExtraAndreas').addEventListener('click', ()=>{ const l=$('extraAndreasLabel').value||'Sonder'; const a=parseFloat($('extraAndreasAmount').value)||0; if(a<=0){ alert('Betrag > 0'); return;} state.extras.andreas.push({id:uid('eA'),label:l,amount:a}); $('extraAndreasLabel').value=''; $('extraAndreasAmount').value=''; save(); render(); });
+  updatePie([Math.max(0,total - tam - and), tam, and]);
+  renderSankey({total, tam, and});
+  save();
+}
 
-    $('distributeBtn').addEventListener('click', ()=>{ const a=parseFloat($('distributeAmount').value)||0; if(a<=0){ alert('Betrag > 0'); return;} const share = tamaraShare(); const tAmt = Math.round(a*share*100)/100; const aAmt = Math.round((a-tAmt)*100)/100; state.distributed.push({id:uid('d'),from:'gemeinschaft',to:'tamara',amount:tAmt}); state.distributed.push({id:uid('d'),from:'gemeinschaft',to:'andreas',amount:aAmt}); $('distributeAmount').value=''; save(); render(); });
-    $('fulltimeTamara').addEventListener('input', ()=>{ state.fulltime.tamara = parseFloat($('fulltimeTamara').value)||0; save(); render(); });
-    $('fulltimeAndreas').addEventListener('input', ()=>{ state.fulltime.andreas = parseFloat($('fulltimeAndreas').value)||0; save(); render(); });
+function updateItem(id, changes){ const it = state.incomes.find(x=>x.id===id); if(!it) return; if(changes.label!==undefined) it.label = changes.label; if(changes.amount!==undefined) it.amount = Number(changes.amount)||0; render(); }
+function removeItem(id){ state.incomes = state.incomes.filter(x=>x.id!==id); render(); }
 
-    initCharts();
-  }
+function quickAdd(){ const l = document.getElementById('quickLabel').value.trim() || 'Einnahme'; const a = parseFloat(document.getElementById('quickAmount').value)||0; if(!a) return alert('Betrag > 0 nötig'); state.incomes.push({id:Math.random().toString(36).slice(2,9),label:l,amount:a}); document.getElementById('quickLabel').value=''; document.getElementById('quickAmount').value=''; render(); }
+function demoAdd(){ state.incomes.push({id:Math.random().toString(36).slice(2,9),label:'Demo',amount:Math.round(Math.random()*1000)}); render(); }
+function demoReset(){ if(!confirm('Alle Einnahmen löschen?')) return; state.incomes=[]; render(); }
+function openQuick(){ document.getElementById('quickLabel').focus(); }
+function toggleDemo(){ demoOn = !demoOn; if(demoOn){ demoTimer = setInterval(()=> demoAdd(),800); } else { clearInterval(demoTimer); } }
 
-  // charts
-  let pie=null; function initCharts(){ const ctx=document.getElementById('pie').getContext('2d'); pie=new Chart(ctx,{type:'doughnut',data:{labels:['Gemeinschaft','Tamara','Andreas'],datasets:[{data:[1,1,1],backgroundColor:['#60a5fa','#fb7185','#34d399']}]},options:{plugins:{legend:{position:'bottom'}}}}); }
-  function updateCharts(b){ if(!pie) return; pie.data.datasets[0].data=[b.gemeinschaft,b.tam,b.and]; pie.update(); renderSankey(b); }
+// Pie
+let pie=null; function updatePie(data){ if(!pie){ const ctx=document.getElementById('pie').getContext('2d'); pie = new Chart(ctx,{type:'doughnut',data:{labels:['Gemeinschaft','Tamara','Andreas'],datasets:[{data:data, backgroundColor:['#17374a','#fb7185','#34d399']} ]}, options:{plugins:{legend:{display:false}},cutout:'50%'}); } else { pie.data.datasets[0].data = data; pie.update(); } }
 
-  function renderSankey(b){ const cont=$('sankey'); cont.innerHTML=''; const w=cont.clientWidth||520; const h=240; const nodes=[{name:'Einnahmen'},{name:'Gemeinschaft'},{name:'Tamara'},{name:'Andreas'}]; const links=[]; if(b.total>0) links.push({source:'Einnahmen',target:'Gemeinschaft',value:b.total}); if(b.tam>0) links.push({source:'Gemeinschaft',target:'Tamara',value:b.tam}); if(b.and>0) links.push({source:'Gemeinschaft',target:'Andreas',value:b.and}); const graph={nodes:nodes.map(d=>Object.assign({},d)),links:links.map(d=>Object.assign({},d))}; const nodeByName=new Map(graph.nodes.map((d,i)=>[d.name,i])); graph.links.forEach(l=>{ l.source=nodeByName.get(l.source); l.target=nodeByName.get(l.target); }); const sank=d3.sankey().nodeWidth(14).nodePadding(10).extent([[1,1],[w-1,h-1]]); sank(graph); const svg=d3.create('svg').attr('viewBox',`0 0 ${w} ${h}`).style('width','100%').style('height','100%'); svg.append('g').attr('fill','none').selectAll('path').data(graph.links).join('path').attr('d',d3.sankeyLinkHorizontal()).attr('stroke',d=>{ const t=graph.nodes[d.target].name; return t==='Tamara'?'#fb7185':t==='Andreas'?'#34d399':'#60a5fa'; }).attr('stroke-width',d=>Math.max(2,d.width)).attr('stroke-opacity',0.85).on('mouseover',(e,d)=>{ showTooltip(e,`${graph.nodes[d.source].name} → ${graph.nodes[d.target].name}: ${nf.format(d.value)}`); }).on('mousemove',e=>moveTooltip(e)).on('mouseout',hideTooltip);
-    const node=svg.append('g').selectAll('g').data(graph.nodes).join('g'); node.append('rect').attr('x',d=>d.x0).attr('y',d=>d.y0).attr('height',d=>Math.max(6,d.y1-d.y0)).attr('width',d=>Math.max(6,d.x1-d.x0)).attr('fill',d=>d.name==='Tamara'?'#fb7185':d.name==='Andreas'?'#34d399':d.name==='Gemeinschaft'?'#60a5fa':'#d1d5db').attr('stroke','rgba(2,6,23,0.06)').on('mouseover',(e,d)=>{ showTooltip(e,`${d.name}: ${nf.format(d.value||0)}`); }).on('mousemove',e=>moveTooltip(e)).on('mouseout',hideTooltip);
-    node.append('text').attr('x',d=>d.x0-8).attr('y',d=> (d.y1+d.y0)/2).attr('dy','0.35em').attr('text-anchor','end').text(d=>d.name).filter(d=>d.x0<w/2).attr('x',d=>d.x1+8).attr('text-anchor','start'); cont.appendChild(svg.node()); let t = cont.querySelector('.sankey-tooltip'); if(!t){ t=document.createElement('div'); t.className='sankey-tooltip'; t.style.display='none'; cont.style.position='relative'; cont.appendChild(t);} function showTooltip(ev,txt){ t.style.display='block'; t.textContent=txt; moveTooltip(ev);} function moveTooltip(ev){ const rect=cont.getBoundingClientRect(); t.style.left=(ev.clientX-rect.left+10)+'px'; t.style.top=(ev.clientY-rect.top+10)+'px'; } function hideTooltip(){ if(t) t.style.display='none'; } }
+// Sankey
+function renderSankey(b){ const el = document.getElementById('flowViz'); el.innerHTML=''; const nodes=[{name:'Einnahmen'},{name:'Gemeinschaft'},{name:'Tamara'},{name:'Andreas'}]; const links=[]; if(b.total>0) links.push({source:'Einnahmen',target:'Gemeinschaft',value:b.total}); if(b.tam>0) links.push({source:'Gemeinschaft',target:'Tamara',value:b.tam}); if(b.and>0) links.push({source:'Gemeinschaft',target:'Andreas',value:b.and}); const graph={nodes:nodes.map(d=>Object.assign({},d)), links:links.map(d=>Object.assign({},d))}; const map = new Map(graph.nodes.map((n,i)=>[n.name,i])); graph.links.forEach(l=>{ l.source = map.get(l.source); l.target = map.get(l.target); });
+  try{ d3.sankey().nodeWidth(12).nodePadding(6).extent([[1,1],[el.clientWidth-1, el.clientHeight-1]])(graph); }catch(e){}
+  const svg = d3.create('svg').attr('viewBox',`0 0 ${el.clientWidth || 420} ${el.clientHeight || 200}`).style('width','100%').style('height','100%');
+  svg.append('g').attr('fill','none').selectAll('path').data(graph.links).join('path').attr('d', d3.sankeyLinkHorizontal()).attr('stroke', d=>{ const t=graph.nodes[d.target].name; return t==='Tamara'?'#fb7185':t==='Andreas'?'#34d399':'#60a5fa'; }).attr('stroke-width', d=>Math.max(2,d.width||2)).attr('stroke-opacity',0.9).on('mouseover',(e,d)=>{ showTip(el,`${graph.nodes[d.source].name} → ${graph.nodes[d.target].name}: ${nf.format(d.value)}`); }).on('mousemove', e=>moveTip(el,e)).on('mouseout', ()=>hideTip(el));
+  const node = svg.append('g').selectAll('g').data(graph.nodes).join('g');
+  node.append('rect').attr('x', d=>d.x0||0).attr('y', d=>d.y0||0).attr('height', d=>Math.max(6,(d.y1||0)-(d.y0||0))).attr('width', d=>Math.max(6,(d.x1||0)-(d.x0||0))).attr('fill', d=>d.name==='Tamara'?'#fb7185':d.name==='Andreas'?'#34d399':d.name==='Gemeinschaft'?'#60a5fa':'#d1d5db').attr('stroke','rgba(255,255,255,0.03)');
+  node.append('text').attr('x', d=> (d.x0||0) - 6).attr('y', d=> ((d.y1||0) + (d.y0||0))/2).attr('dy','0.35em').attr('text-anchor','end').text(d=>d.name).filter(d=> (d.x0||0) < (el.clientWidth || 420)/2).attr('x', d=> (d.x1||0) + 6).attr('text-anchor','start');
+  el.appendChild(svg.node());
+  if(!el._tip){ el._tip = document.createElement('div'); el._tip.className='sankey-tooltip'; el._tip.style.display='none'; el.appendChild(el._tip); }
+  function showTip(container,txt){ container._tip.style.display='block'; container._tip.textContent = txt; }
+  function moveTip(container,ev){ const rect = container.getBoundingClientRect(); container._tip.style.left = (ev.clientX - rect.left + 10) + 'px'; container._tip.style.top = (ev.clientY - rect.top + 10) + 'px'; }
+  function hideTip(container){ container._tip.style.display='none'; }
+}
 
-  // small helpers
-  function toast(msg){ const el=document.createElement('div'); el.textContent=msg; el.style.position='fixed'; el.style.left='50%'; el.style.transform='translateX(-50%)'; el.style.bottom='22px'; el.style.background='rgba(2,6,23,0.9)'; el.style.color='white'; el.style.padding='8px 12px'; el.style.borderRadius='8px'; document.body.appendChild(el); setTimeout(()=>el.remove(),1400); }
+// wire ft inputs
+document.addEventListener('input', (e)=>{
+  if(e.target && e.target.id === 'ftTam'){ state.ft.tam = Number(e.target.value)||0; render(); }
+  if(e.target && e.target.id === 'ftAnd'){ state.ft.and = Number(e.target.value)||0; render(); }
+});
 
-  function animateNumber(id, to){ const el=$(id); if(!el) return; const start = parseFloat((el.dataset.val)||0); const end = to || 0; el.dataset.val = String(end); let startTime=null; function step(ts){ if(!startTime) startTime=ts; const t = Math.min(1,(ts-startTime)/600); const v = start + (end-start)* (0.5 - Math.cos(Math.PI*t)/2); el.textContent = nf.format(Math.round(v*100)/100); if(t<1) requestAnimationFrame(step); }
-    requestAnimationFrame(step);
-  }
-
-  load(); setup(); render();
-})();
+// init
+load(); render();
+console.log('Familienkonto modern preview loaded (mobile friendly)');

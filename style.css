@@ -1,0 +1,27 @@
+:root{--bg:#fbfdff;--card:#fff;--muted:#6b7280;--accent:#2563eb;--accent2:#7c3aed;--success:#16a34a;--danger:#ef4444;--radius:14px;font-family:Inter, system-ui, -apple-system,'Segoe UI',Roboto,Arial}
+*{box-sizing:border-box}
+html,body{height:100%}
+body{margin:0;padding:16px;background:linear-gradient(180deg,#f7fbff,#f6f8fb);color:#0f172a}
+.app{max-width:980px;margin:0 auto}
+.topbar{display:flex;justify-content:space-between;align-items:center}
+.brand{display:flex;gap:12px;align-items:center}
+.logo{width:44px;height:44px;border-radius:10px;background:linear-gradient(135deg,var(--accent),var(--accent2));color:white;display:flex;align-items:center;justify-content:center;font-weight:700}
+.muted{color:var(--muted);font-size:13px}
+.actions button{border:none;padding:10px;border-radius:10px;background:#111827;color:#fff}
+main{display:grid;grid-template-columns:1fr;gap:12px;margin-top:12px}
+.balances{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+.balances .big{grid-column:1/-1}
+.card{background:var(--card);padding:12px;border-radius:var(--radius);box-shadow:0 8px 24px rgba(2,6,23,0.06)}
+.amount{font-weight:700;font-size:20px;margin-top:8px}
+.inputs .row,.settings .row{display:flex;gap:8px;align-items:center;margin-top:8px}
+.inputs input,.settings input, select{padding:12px;border-radius:10px;border:1px solid rgba(2,6,23,0.06);font-size:15px}
+.inputs button,.settings button{background:var(--accent);color:white;border:none;padding:12px;border-radius:10px}
+.list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.list .item{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:10px;border-radius:10px;background:linear-gradient(180deg,#fff,#fbfdff)}
+.item .editable{border:none;background:transparent;font-size:15px;padding:6px;border-radius:8px}
+.vizRow{display:flex;gap:12px;align-items:flex-start}
+.vizRow canvas{width:160px;height:160px}
+.sankey{width:100%;max-width:460px;height:220px}
+footer{text-align:center;color:var(--muted);margin-top:16px}
+@media (max-width:720px){.balances{grid-template-columns:1fr}.vizRow{flex-direction:column}.vizRow canvas{width:100%;height:auto}.inputs .row,.settings .row{flex-direction:column;align-items:stretch}}
+.sankey-tooltip{position:absolute;background:var(--card);padding:8px;border-radius:8px;box-shadow:0 8px 24px rgba(2,6,23,0.12);font-size:13px;border:1px solid rgba(2,6,23,0.06);pointer-events:none}

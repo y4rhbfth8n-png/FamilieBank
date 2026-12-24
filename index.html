@@ -1,0 +1,852 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fairteiler – Drei-Konten-Modell</title>
+<meta name="description" content="Gemeinschaftskonto, Taschengeld und Sonderzahlungen zwischen Andi und Tami">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Fairteiler">
+<meta name="theme-color" content="#1B2437">
+<style>
+  :root{
+    --ink:#1B2437; --paper:#F1F3F6; --card:#FFFFFF; --line:#E3E7EE; --muted:#6B7385;
+    --a:#1E6FD9; --a-soft:#E4EEFC; --b:#7A3FA6; --b-soft:#F0E5F7; --gk:#B8862F; --gk-soft:#F6EBD8;
+    --grün:#2F9257; --grün-soft:#E1F3E8; --sonst:#C2703F; --sonst-soft:#FBEADD; --bad:#A32638; --bad-soft:#FBE7E9;
+    --radius:16px; --shadow:0 1px 3px rgba(27,36,55,.08), 0 4px 14px rgba(27,36,55,.05);
+  }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent}
+  html,body{margin:0; padding:0}
+  body{
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background:var(--paper); color:var(--ink);
+    padding-bottom:calc(84px + env(safe-area-inset-bottom));
+  }
+  header.app{
+    position:sticky; top:0; z-index:20;
+    background:linear-gradient(100deg, var(--a) 0%, #5B4A9E 48%, var(--b) 100%);
+    color:#fff; padding:calc(10px + env(safe-area-inset-top)) 16px 12px;
+    box-shadow:0 2px 10px rgba(27,36,55,.25);
+  }
+  header.app h1{margin:0; font-size:19px; font-weight:700; letter-spacing:.2px}
+  header.app p{margin:2px 0 0; font-size:12px; opacity:.85}
+  main{max-width:640px; margin:0 auto; padding:14px 14px 0}
+  .card{background:var(--card); border-radius:var(--radius); box-shadow:var(--shadow); padding:14px; margin-bottom:14px}
+  h2{font-size:15px; margin:0 0 8px}
+  h3{font-size:12.5px; font-weight:700; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; margin:16px 0 0}
+  .muted{color:var(--muted); font-size:12px; line-height:1.45}
+  .mono{font-family:ui-monospace, SFMono-Regular, Menlo, monospace; font-variant-numeric:tabular-nums}
+
+  .baseBtns{display:flex; gap:8px; margin-bottom:10px}
+  .baseBtn{
+    flex:1; display:flex; align-items:center; justify-content:center; gap:6px;
+    font:inherit; font-size:13.5px; font-weight:700; cursor:pointer;
+    border:1.5px solid transparent; border-radius:12px; padding:10px 8px;
+  }
+
+  .yearBar{display:flex; align-items:center; justify-content:center; gap:14px; margin-bottom:8px}
+  .yearBar button{
+    width:30px; height:30px; border-radius:50%; border:1.5px solid var(--line); background:var(--card);
+    color:var(--ink); font-size:15px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0;
+  }
+  .yearBar button:active{background:#EEF0F4}
+  .yearBar .ylabel{font-size:14px; font-weight:700; min-width:52px; text-align:center; font-variant-numeric:tabular-nums}
+
+  .chips{display:flex; gap:4px; overflow-x:auto; padding:1px 1px 6px; margin:0 -1px 4px; scrollbar-width:none}
+  .chips::-webkit-scrollbar{display:none}
+  .chip{
+    flex:0 0 auto; min-width:44px; border:1.5px solid var(--line); background:var(--card);
+    border-radius:9px; padding:4px 5px; text-align:center; cursor:pointer; color:var(--ink); font:inherit;
+  }
+  .chip b{display:block; font-size:10.5px; font-weight:600}
+  .chip span{display:block; font-size:9.5px; margin-top:0; line-height:1.3}
+  .chip.active{background:var(--ink); border-color:var(--ink); color:#fff}
+  .chip.active span{color:#fff !important}
+
+  .accGrid{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:14px}
+  .accCard{border-radius:14px; padding:11px 12px; box-shadow:var(--shadow)}
+  .accCard.full{grid-column:1 / -1}
+  .accCard .lab{font-size:10.5px; font-weight:700; text-transform:uppercase; letter-spacing:.06em; opacity:.8}
+  .accCard .amt{font-size:21px; font-weight:800; margin-top:2px}
+  .accCard .sub{font-size:11px; margin-top:2px; opacity:.85}
+  .accCard.hero{padding:20px 18px; border:2px solid rgba(0,0,0,.06); position:relative}
+  .accCard.hero .lab{font-size:13px; letter-spacing:.08em}
+  .accCard.hero .amt{font-size:40px; margin-top:6px; letter-spacing:-.5px}
+  .accCard.hero .sub{font-size:12.5px; margin-top:6px; opacity:.9}
+  .accMini{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:8px}
+
+  .partner{padding:0; overflow:hidden}
+  .partner .head{padding:9px 14px; font-weight:700; font-size:14px; display:flex; justify-content:space-between; align-items:baseline}
+  .partner .head .net{font-size:12px; font-weight:600}
+  .partner .body{padding:12px 14px; display:grid; grid-template-columns:1fr 1fr; gap:10px}
+  .full{grid-column:1 / -1}
+  label.f{display:block}
+  label.f .lab{display:block; font-size:11.5px; font-weight:600; color:var(--muted); margin-bottom:4px}
+  .inwrap{display:flex; align-items:center; background:#FAFBFC; border:1.5px solid var(--line); border-radius:10px; padding:0 10px}
+  .inwrap:focus-within{border-color:var(--ink)}
+  .inwrap input{border:0; outline:0; background:transparent; width:100%; padding:10px 0; text-align:right; font-size:16px}
+  .inwrap.txt input{text-align:left}
+  .inwrap .suf{color:var(--muted); font-size:13px; padding-left:6px}
+  select, input.plain{
+    width:100%; font-size:16px; padding:10px; border:1.5px solid var(--line); border-radius:10px;
+    background:#FAFBFC; color:var(--ink); outline:0; font-family:inherit;
+  }
+  select:focus, input.plain:focus, .chip:focus-visible, .btn:focus-visible, .baseBtn:focus-visible{border-color:var(--ink); outline:2px solid rgba(27,36,55,.25); outline-offset:1px}
+
+  .btn{
+    font:inherit; font-size:14px; font-weight:600; border-radius:12px; padding:11px 14px; cursor:pointer;
+    border:1.5px solid var(--line); background:var(--card); color:var(--ink); width:100%;
+  }
+  .btn.primary{background:var(--ink); border-color:var(--ink); color:#fff}
+  .btn.danger{color:#A32638; border-color:#E8C9CE}
+
+  table.calc{width:100%; border-collapse:collapse; font-size:13px}
+  table.calc td{padding:5px 0; vertical-align:top}
+  table.calc td:nth-child(2), table.calc td:nth-child(3){text-align:right; white-space:nowrap; padding-left:8px}
+  table.calc tr.strong td{font-weight:700}
+  table.calc tr.sep td{border-top:1.5px solid var(--line); padding-top:8px}
+  table.calc tr.head td{color:var(--muted); font-size:11px; font-weight:700; text-transform:uppercase; letter-spacing:.05em; padding-top:12px}
+  .colA{color:var(--a)} .colB{color:var(--b)} .colGk{color:var(--gk)}
+
+  .seg{display:flex; background:#E8EBF0; border-radius:12px; padding:3px; gap:3px}
+  .seg button{flex:1; font:inherit; font-size:13px; font-weight:600; border:0; border-radius:9px; padding:9px 4px; background:transparent; color:var(--muted); cursor:pointer}
+  .seg button.on{background:#fff; color:var(--ink); box-shadow:0 1px 3px rgba(27,36,55,.15)}
+
+  .chart{display:flex; align-items:stretch; gap:4px; height:150px; margin-top:8px}
+  .chart .col{flex:1; display:flex; flex-direction:column; justify-content:flex-end; cursor:pointer; border-radius:6px}
+  .chart .col:active{background:#EEF0F4}
+  .chart .bar{border-radius:4px 4px 0 0; min-height:2px}
+  .chart .m{text-align:center; font-size:10px; color:var(--muted); padding-top:4px}
+  .ylist{list-style:none; margin:10px 0 0; padding:0}
+  .ylist li{display:flex; align-items:center; gap:10px; padding:9px 2px; border-top:1px solid var(--line); font-size:13.5px; cursor:pointer}
+  .dot{width:10px; height:10px; border-radius:50%; flex:0 0 auto}
+  .ylist .amt{margin-left:auto; font-weight:700}
+
+  .overlay{position:fixed; inset:0; z-index:50; background:rgba(27,36,55,.45); display:flex; align-items:flex-end; justify-content:center}
+  .sheet{background:var(--card); width:100%; max-width:640px; border-radius:20px 20px 0 0; padding:16px 16px calc(18px + env(safe-area-inset-bottom)); box-shadow:0 -6px 30px rgba(27,36,55,.3); max-height:88vh; overflow-y:auto}
+  .sheet h2{display:flex; justify-content:space-between; align-items:center; font-size:16px}
+  .sheet .x{font:inherit; border:0; background:#EDF0F4; color:var(--ink); border-radius:99px; width:30px; height:30px; font-size:15px; cursor:pointer; line-height:1}
+  .sheet .grid{display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px}
+
+  nav.tabs{
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    background:rgba(255,255,255,.94); -webkit-backdrop-filter:blur(12px); backdrop-filter:blur(12px);
+    border-top:1px solid var(--line); display:flex;
+    padding:6px 8px calc(6px + env(safe-area-inset-bottom));
+  }
+  nav.tabs button{flex:1; font:inherit; border:0; background:transparent; color:var(--muted); font-size:10.5px; font-weight:600; padding:4px 0 2px; cursor:pointer; border-radius:12px}
+  nav.tabs button svg{display:block; margin:0 auto 2px}
+  nav.tabs button.on{color:var(--ink)}
+
+  textarea.io{width:100%; min-height:110px; font-size:12px; border:1.5px solid var(--line); border-radius:10px; padding:8px; font-family:ui-monospace, monospace; background:#FAFBFC}
+  .rowbtns{display:flex; gap:8px; margin-top:8px}
+  .toast{
+    position:fixed; left:50%; transform:translateX(-50%); bottom:calc(96px + env(safe-area-inset-bottom));
+    background:var(--ink); color:#fff; font-size:13px; padding:10px 16px; border-radius:99px;
+    box-shadow:var(--shadow); z-index:60; opacity:0; transition:opacity .25s; pointer-events:none; max-width:88%; text-align:center;
+  }
+  .toast.show{opacity:1}
+  @media (prefers-reduced-motion: reduce){ .toast{transition:none} }
+</style>
+</head>
+<body>
+
+<header class="app">
+  <h1>Fairteiler</h1>
+  <p id="headSub">Drei-Konten-Modell</p>
+</header>
+
+<main id="view"></main>
+
+<nav class="tabs" id="tabbar"></nav>
+<div class="toast" id="toast"></div>
+
+<script>
+"use strict";
+
+const STORE_KEY = "fairteiler-v18";
+const MONTHS = ["Januar","Februar","März","April","Mai","Juni","Juli","August","September","Oktober","November","Dezember"];
+const MONTHS_SHORT = ["Jan","Feb","Mär","Apr","Mai","Jun","Jul","Aug","Sep","Okt","Nov","Dez"];
+const EG_TYPES = [["kein","kein Elterngeld"],["basis","Basiselterngeld"],["plus","ElterngeldPlus"],["bonus","Partnerschaftsbonus"]];
+const EZ_STATUS = [["arbeit","voll berufstätig"],["elternzeit","Elternzeit (Monat frei)"],["teilzeit","Elternteilzeit"]];
+const EG_DEFAULTS = { kein:"0", basis:"2100", plus:"1050", bonus:"1050" };
+
+const FLOW_COLORS = { nettoA:"#1E6FD9", nettoB:"#7A3FA6", eg:"#2F9257", kg:"#6BB98A",
+                       tgA:"#1E6FD9", tgB:"#7A3FA6", sonder:"#B8862F", rest:"#D9DEE6" };
+
+const defaultMonthPartner = () => ({ ezStatus:"arbeit", pct:"100", nettoManuell:"", egTyp:"kein", elterngeld:"0" });
+const defaultRestPosten = () => ([{label:"Wohnen", betrag:"0"}, {label:"PKV", betrag:"0"}]);
+const makeMonth = () => ({ a: defaultMonthPartner(), b: defaultMonthPartner(), kindergeld:"518",
+  sonderA:"0", sonderAnotiz:"", sonderB:"0", sonderBnotiz:"", restPosten: defaultRestPosten() });
+
+function freshState(){
+  return {
+    settings:{
+      nameA:"Andi", nameB:"Tami", year:"2027", taschengeldPct:"20",
+      // AG-Zuschuss PKV: Teil der privaten Krankenversicherung, den der Arbeitgeber trägt.
+      // Wird nur von der Taschengeld-Berechnungsbasis abgezogen, nicht vom tatsächlichen Netto
+      // (der Zuschuss fließt ohnehin nicht als Geld an die Person, sondern direkt an die Kasse).
+      baseA:{ gehalt:"9000", agZuschussPkv:"225" },
+      baseB:{ gehalt:"5000", agZuschussPkv:"0" },
+    },
+    months: Array.from({length:12}, makeMonth)
+  };
+}
+let state = load();
+let sel = 0;
+let tab = "monat";
+
+function load(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return freshState();
+    return mergeState(JSON.parse(raw));
+  }catch(e){ return freshState(); }
+}
+function mergeState(p){
+  const f = freshState();
+  if(!p || !p.months || p.months.length !== 12) return f;
+  p.settings = { ...f.settings, ...p.settings,
+    baseA:{...f.settings.baseA, ...(p.settings||{}).baseA},
+    baseB:{...f.settings.baseB, ...(p.settings||{}).baseB} };
+  // Altlasten aus früheren Versionen entfernen (Immobilie/ETF/PKV sind nicht mehr Teil des Ausgleichs).
+  ["a","b"].forEach(pp => {
+    const base = p.settings["base"+pp.toUpperCase()];
+    delete base.etf; delete base.etfAktiv; delete base.immobilie; delete base.immobilieAktiv;
+    delete base.pkv; delete base.kinderPkv; delete base.kindergeld;
+    if(base.agZuschussPkv === undefined) base.agZuschussPkv = "0";
+  });
+  delete p.settings.immobilie;
+  p.months = p.months.map(m => ({ ...makeMonth(), ...m,
+    a:{...defaultMonthPartner(), ...m.a}, b:{...defaultMonthPartner(), ...m.b},
+    restPosten: Array.isArray(m.restPosten) && m.restPosten.length ? m.restPosten : defaultRestPosten() }));
+  return p;
+}
+function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
+
+const num = v => { const n = parseFloat(String(v).replace(",", ".")); return Number.isFinite(n) ? n : 0; };
+const fmt0 = n => n.toLocaleString("de-DE",{style:"currency",currency:"EUR",maximumFractionDigits:0});
+const fmt2 = n => n.toLocaleString("de-DE",{style:"currency",currency:"EUR",minimumFractionDigits:2,maximumFractionDigits:2});
+const esc  = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+
+const baseOf = p => p === "a" ? state.settings.baseA : state.settings.baseB;
+function taschengeldBasis(base){ return Math.max(0, num(base.gehalt) - num(base.agZuschussPkv)); }
+function nettoOf(p, mp){
+  const manual = String(mp.nettoManuell ?? "").trim();
+  if(manual !== "") return num(manual);
+  if(mp.ezStatus === "elternzeit") return 0;
+  return num(baseOf(p).gehalt) * num(mp.pct) / 100;
+}
+function calcMonth(m, st){
+  function nettoOfWith(base, mp){
+    const manual = String(mp.nettoManuell ?? "").trim();
+    if(manual !== "") return num(manual);
+    if(mp.ezStatus === "elternzeit") return 0;
+    return num(base.gehalt) * num(mp.pct) / 100;
+  }
+  const P = p => {
+    const base = p === "a" ? st.baseA : st.baseB;
+    const netto = nettoOfWith(base, m[p]);
+    const eg = num(m[p].elterngeld);
+    return { netto, eg };
+  };
+  const a = P("a"), b = P("b");
+  const kg = num(m.kindergeld);
+
+  const tgPct = num(st.taschengeldPct) / 100;
+  // Taschengeld-Basis: Vollzeitgehalt abzüglich des AG-Zuschusses zur PKV (fair, da dieser
+  // Zuschuss der Person sonst einen stillen Vorteil verschafft, den der andere Partner nicht hat).
+  const taschengeldA = tgPct * taschengeldBasis(st.baseA);
+  const taschengeldB = tgPct * taschengeldBasis(st.baseB);
+  const sonderA = num(m.sonderA), sonderB = num(m.sonderB);
+
+  const gkIn = a.netto + b.netto + a.eg + b.eg + kg;
+  const gkOut = taschengeldA + taschengeldB + sonderA + sonderB;
+  const gkRest = gkIn - gkOut;
+
+  const kontoA = taschengeldA + sonderA;
+  const kontoB = taschengeldB + sonderB;
+
+  return { a, b, kg, taschengeldA, taschengeldB, sonderA, sonderB,
+           gkIn, gkOut, gkRest, kontoA, kontoB };
+}
+const results = () => state.months.map(m => calcMonth(m, state.settings));
+
+const $ = s => document.querySelector(s);
+let toastTimer = null;
+function toast(msg){
+  const t = $("#toast"); t.textContent = msg; t.classList.add("show");
+  clearTimeout(toastTimer); toastTimer = setTimeout(()=>t.classList.remove("show"), 2400);
+}
+function field(label, path, val, suffix="€", attr="data-path"){
+  const isTxt = suffix === "txt";
+  return `<label class="f">
+    <span class="lab">${label}</span>
+    <span class="inwrap${isTxt?" txt":""}"><input type="text" ${isTxt?"":'inputmode="decimal"'} ${attr}="${path}" value="${esc(val)}">${isTxt?"":`<span class="suf">${suffix}</span>`}</span>
+  </label>`;
+}
+function selectField(label, path, val, options){
+  return `<label class="f">
+    <span class="lab">${label}</span>
+    <select data-path="${path}">${options.map(([id,l]) => `<option value="${id}"${id===val?" selected":""}>${l}</option>`).join("")}</select>
+  </label>`;
+}
+function resetView(){
+  const view = $("#view");
+  const clone = view.cloneNode(false);
+  view.replaceWith(clone);
+  return clone;
+}
+const GEAR = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>';
+
+function openBaseSheet(p){
+  const s = state.settings;
+  const name = p === "a" ? s.nameA : s.nameB;
+  const col = p === "a" ? "var(--a)" : "var(--b)";
+  const base = baseOf(p);
+  const ov = document.createElement("div");
+  ov.className = "overlay";
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="Grundeinstellungen ${esc(name)}">
+    <h2><span style="color:${col}">Grundeinstellungen · ${esc(name)}</span><button class="x" aria-label="Schließen">✕</button></h2>
+    <p class="muted" style="margin:6px 0 0">Gilt für alle Monate. Das „Vollzeitgehalt" ist die Referenz für Monatsgehalt UND Freizeitgeld — bleibt also auch in Elternzeit gleich.</p>
+    <div class="grid" style="grid-template-columns:1fr">
+      ${field("Vollzeitgehalt netto (bei 100 %)", p+".gehalt", base.gehalt, "€", "data-base")}
+    </div>
+    <h3>Arbeitgeberzuschuss PKV</h3>
+    <p class="muted" style="margin:2px 0 0">Anteil der privaten Krankenversicherung, den der Arbeitgeber direkt übernimmt. Wird nur von der Freizeitgeld-Basis abgezogen, nicht vom tatsächlichen Netto.</p>
+    <div class="grid" style="grid-template-columns:1fr; margin-top:8px">
+      ${field("AG-Zuschuss PKV / Monat", p+".agZuschussPkv", base.agZuschussPkv, "€", "data-base")}
+    </div>
+    <h3>Freizeitgeld</h3>
+    <p class="muted" style="margin:2px 0 0">Anteil von (Vollzeitgehalt − AG-Zuschuss), der monatlich vom Gemeinschaftskonto auf ${esc(name)}s eigenes Konto wandert. Gilt für beide gleichermaßen.</p>
+    <input type="range" min="0" max="100" value="${num(s.taschengeldPct)}" data-tg style="width:100%; margin-top:8px">
+    <p class="muted" id="tgSheetLabel" style="text-align:center; margin:4px 0 0; font-size:14px; font-weight:700; color:var(--ink)"></p>
+  </div>`;
+  document.body.appendChild(ov);
+  const updTgLabel = () => {
+    const amt = num(s.taschengeldPct)/100 * taschengeldBasis(base);
+    ov.querySelector("#tgSheetLabel").textContent = `${num(s.taschengeldPct)} % von ${fmt0(taschengeldBasis(base))} → ${fmt0(amt)} / Monat für ${name}`;
+  };
+  updTgLabel();
+  const close = () => { ov.remove(); if(tab==="monat") updateComputed(); };
+  ov.addEventListener("click", e => { if(e.target === ov) close(); });
+  ov.querySelector(".x").addEventListener("click", close);
+  ov.addEventListener("input", e => {
+    const bEl = e.target.closest("[data-base]");
+    if(bEl){ const [pp, key] = bEl.dataset.base.split("."); baseOf(pp)[key] = bEl.value; updTgLabel(); save(); if(tab==="monat") updateComputed(); return; }
+    const tgEl = e.target.closest("[data-tg]");
+    if(tgEl){ s.taschengeldPct = tgEl.value; updTgLabel(); save(); if(tab==="monat") updateComputed(); }
+  });
+}
+
+function accountsHTML(){
+  const r = calcMonth(state.months[sel], state.settings);
+  const {nameA, nameB} = state.settings;
+  const gkBad = r.gkRest < -0.5;
+  return `<div class="accGrid">
+    <div class="accCard full hero" style="background:${gkBad?"var(--bad-soft)":"var(--gk-soft)"}; color:${gkBad?"var(--bad)":"var(--gk)"}">
+      <div class="lab">Gemeinschaftskonto · Rest ${MONTHS[sel]}</div>
+      <div class="amt mono">${fmt2(r.gkRest)}</div>
+      <div class="sub">Einzahlungen ${fmt0(r.gkIn)} · Auszahlungen ${fmt0(r.gkOut)}${gkBad?" — überzogen!":""}</div>
+    </div>
+    <div class="accMini full">
+      <div class="accCard" style="background:var(--a-soft); color:var(--a)">
+        <div class="lab">${esc(nameA)}s Konto</div>
+        <div class="amt mono">${fmt2(r.kontoA)}</div>
+        <div class="sub">Taschengeld ${fmt0(r.taschengeldA)}${r.sonderA?` + Sonder ${fmt0(r.sonderA)}`:""}</div>
+      </div>
+      <div class="accCard" style="background:var(--b-soft); color:var(--b)">
+        <div class="lab">${esc(nameB)}s Konto</div>
+        <div class="amt mono">${fmt2(r.kontoB)}</div>
+        <div class="sub">Taschengeld ${fmt0(r.taschengeldB)}${r.sonderB?` + Sonder ${fmt0(r.sonderB)}`:""}</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+/* --------- Horizontaler Sankey-Flow: Quellen -> Gemeinschaftskonto -> Zielkonten --------- */
+function ribbonPathH(xL,y0L,y1L,xR,y0R,y1R){
+  const midX = (xL+xR)/2;
+  return `M${xL},${y0L} C${midX},${y0L} ${midX},${y0R} ${xR},${y0R} L${xR},${y1R} C${midX},${y1R} ${midX},${y1L} ${xL},${y1L} Z`;
+}
+function stackItemsV(items, top, scale, gap){
+  let y = top;
+  return items.map(it => { const y0=y, y1=y+it.v*scale; y=y1+gap; return {...it, y0, y1}; });
+}
+// Zweite Stapel-Reihenfolge (umgekehrt), damit die Bänder diagonal zur Sammelstelle
+// laufen statt gerade durchzulaufen — das macht den Fluss sichtbar "fließend".
+function dualStack(items, top, scale, gap){
+  const natural = stackItemsV(items, top, scale, gap);
+  const reversedOrder = [...items].reverse();
+  const reversedStack = stackItemsV(reversedOrder, top, scale, gap);
+  return natural.map((it,i) => {
+    const hub = reversedStack[items.length-1-i];
+    return { ...it, hy0: hub.y0, hy1: hub.y1 };
+  });
+}
+function lighten(hex, amt){
+  const h = hex.replace("#","");
+  const r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
+  const nr = Math.round(r+(255-r)*amt), ng = Math.round(g+(255-g)*amt), nb = Math.round(b+(255-b)*amt);
+  return `rgb(${nr},${ng},${nb})`;
+}
+function darken(hex, amt){
+  const h = hex.replace("#","");
+  const r = parseInt(h.substring(0,2),16), g = parseInt(h.substring(2,4),16), b = parseInt(h.substring(4,6),16);
+  const nr = Math.round(r*(1-amt)), ng = Math.round(g*(1-amt)), nb = Math.round(b*(1-amt));
+  return `rgb(${nr},${ng},${nb})`;
+}
+function nodeNameLabel(x, y0, y1, label, anchor){
+  const midY = (y0+y1)/2 + 3.5;
+  return `<text x="${x}" y="${midY.toFixed(1)}" text-anchor="${anchor}" font-size="9" font-weight="700" fill="var(--ink)" font-family="-apple-system,sans-serif" letter-spacing="-.1">${esc(label)}</text>`;
+}
+function ribbonAmountLabel(x, y0, y1, amount){
+  const midY = (y0+y1)/2;
+  const txt = fmt0(amount);
+  const pillW = Math.min(46, Math.max(26, txt.length*5.1+6));
+  const pillH = 12.5;
+  return `<rect x="${(x-pillW/2).toFixed(1)}" y="${(midY-pillH/2).toFixed(1)}" width="${pillW.toFixed(1)}" height="${pillH}" rx="${pillH/2}" fill="rgba(255,255,255,.88)"/>
+    <text x="${x.toFixed(1)}" y="${(midY+3.2).toFixed(1)}" text-anchor="middle" font-size="8.5" font-weight="700" fill="var(--ink)" font-family="ui-monospace,monospace">${txt}</text>`;
+}
+function flowHTML(){
+  const r = calcMonth(state.months[sel], state.settings);
+  const {nameA, nameB} = state.settings;
+
+  const left = [
+    {v:r.a.netto, c:FLOW_COLORS.nettoA, l:nameA+"-Netto"},
+    {v:r.b.netto, c:FLOW_COLORS.nettoB, l:nameB+"-Netto"},
+    {v:r.a.eg+r.b.eg, c:FLOW_COLORS.eg, l:"Elterngeld"},
+    {v:r.kg, c:FLOW_COLORS.kg, l:"Kindergeld"},
+  ].filter(x => x.v > 0.5);
+
+  const restTotal = Math.max(r.gkRest, 0);
+  const restColors = ["#C97B4A","#5B8FBF","#8C6FBF","#4FA6A0","#BF6F8C","#9AA24A","#B0714A"];
+  let restRunning = 0;
+  const restItems = (state.months[sel].restPosten||[]).map((it,i) => {
+    const wunsch = num(it.betrag);
+    const allowed = Math.max(0, restTotal - restRunning);
+    const used = Math.min(wunsch, allowed);
+    restRunning += used;
+    return { v: used, c: restColors[i % restColors.length], l: it.label || "Position" };
+  }).filter(x => x.v > 0.5);
+  const restFrei = Math.max(0, restTotal - restRunning);
+
+  const right = [
+    {v:r.taschengeldA, c:FLOW_COLORS.tgA, l:"Taschengeld "+nameA},
+    {v:r.taschengeldB, c:FLOW_COLORS.tgB, l:"Taschengeld "+nameB},
+    {v:r.sonderA+r.sonderB, c:FLOW_COLORS.sonder, l:"Sonderzahlungen"},
+    ...restItems,
+    {v:restFrei, c:"#9AA3B2", l:"Frei (nicht verplant)"},
+  ].filter(x => x.v > 0.5);
+
+  const total = Math.max(1, left.reduce((s,x)=>s+x.v,0));
+  const W = 340, H = 292, topM = 10;
+  const gapL = left.length > 1 ? 8 : 0, gapR = right.length > 1 ? 8 : 0;
+  const usableL = H - topM*2 - gapL*(left.length-1);
+  const usableR = H - topM*2 - gapR*(right.length-1);
+  const scaleL = usableL/total, scaleR = usableR/total;
+  const leftS = dualStack(left, topM, scaleL, gapL);
+  const rightS = dualStack(right, topM, scaleR, gapR);
+
+  const xLeft0=92, xLeft1=110, xMid0=160, xMid1=180, xRight0=230, xRight1=248;
+  const leftLabelX = xLeft0 - 7, rightLabelX = xRight1 + 7;
+  const leftRibbonMidX = (xLeft1+xMid0)/2, rightRibbonMidX = (xMid1+xRight0)/2;
+
+  // Farbverläufe je Segment für einen weicheren, moderneren Look
+  const allItems = [...leftS, ...rightS];
+  const defs = `<defs>
+    <filter id="softShadow" x="-40%" y="-40%" width="180%" height="180%">
+      <feDropShadow dx="0" dy="1.2" stdDeviation="1.6" flood-color="#1B2437" flood-opacity="0.18"/>
+    </filter>
+    ${allItems.map((it,i) => `<linearGradient id="g${i}" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${lighten(it.c,0.14)}"/><stop offset="1" stop-color="${darken(it.c,0.08)}"/>
+    </linearGradient>`).join("")}
+    <linearGradient id="gHub" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="${lighten("#B8862F",0.18)}"/><stop offset="1" stop-color="${darken("#B8862F",0.08)}"/>
+    </linearGradient>
+  </defs>`;
+  leftS.forEach((it,i) => it.gid = `g${i}`);
+  rightS.forEach((it,i) => it.gid = `g${leftS.length+i}`);
+
+  const leftNodes = leftS.map(it => `<rect x="${xLeft0}" y="${it.y0.toFixed(1)}" width="${xLeft1-xLeft0}" height="${Math.max(0,it.y1-it.y0).toFixed(1)}" fill="url(#${it.gid})" rx="4" filter="url(#softShadow)"/>`).join("");
+  const rightNodes = rightS.map(it => `<rect x="${xRight0}" y="${it.y0.toFixed(1)}" width="${xRight1-xRight0}" height="${Math.max(0,it.y1-it.y0).toFixed(1)}" fill="url(#${it.gid})" rx="4" filter="url(#softShadow)"/>`).join("");
+  const hubBar = `<rect x="${xMid0}" y="${topM}" width="${xMid1-xMid0}" height="${H-topM*2}" fill="url(#gHub)" rx="6" filter="url(#softShadow)"/>
+    <text x="${(xMid0+xMid1)/2}" y="${H/2}" text-anchor="middle" font-size="11" font-weight="700" fill="#fff" font-family="ui-monospace,monospace" letter-spacing=".2" transform="rotate(-90 ${(xMid0+xMid1)/2} ${H/2})">${fmt0(r.gkIn)}</text>`;
+
+  const leftRibbons = leftS.map(it => `<path d="${ribbonPathH(xLeft1,it.y0,it.y1,xMid0,it.hy0,it.hy1)}" fill="${it.c}" opacity="0.4"/>`).join("");
+  const rightRibbons = rightS.map(it => `<path d="${ribbonPathH(xMid1,it.hy0,it.hy1,xRight0,it.y0,it.y1)}" fill="${it.c}" opacity="0.4"/>`).join("");
+
+  const leftNameLabels = leftS.map(it => nodeNameLabel(leftLabelX, it.y0, it.y1, it.l, "end")).join("");
+  const rightNameLabels = rightS.map(it => nodeNameLabel(rightLabelX, it.y0, it.y1, it.l, "start")).join("");
+  const leftAmountLabels = leftS.map(it => ribbonAmountLabel(leftRibbonMidX, it.y0, it.y1, it.v)).join("");
+  const rightAmountLabels = rightS.map(it => ribbonAmountLabel(rightRibbonMidX, it.y0, it.y1, it.v)).join("");
+
+  const svg = `<svg viewBox="0 0 ${W} ${H}" style="width:100%; height:auto; display:block" role="img" aria-label="Geldfluss ${MONTHS[sel]}">
+    ${defs}${leftRibbons}${rightRibbons}${leftNodes}${hubBar}${rightNodes}${leftNameLabels}${rightNameLabels}${leftAmountLabels}${rightAmountLabels}
+  </svg>`;
+
+  return `<div class="card">
+    <h2>Geldfluss ${MONTHS[sel]}</h2>
+    <p class="muted" style="margin:0 0 8px">Links fließt Geld ins Gemeinschaftskonto, rechts wieder heraus — die Banddicke zeigt die Höhe des Betrags.</p>
+    ${svg}
+    ${r.gkRest < -0.5 ? `<p class="muted" style="color:var(--bad); margin-top:8px">⚠︎ Gemeinschaftskonto überzogen um ${fmt0(Math.abs(r.gkRest))}</p>` : ""}
+  </div>`;
+}
+
+function calcTableHTML(){
+  const m = state.months[sel];
+  const r = calcMonth(m, state.settings);
+  const {nameA, nameB} = state.settings;
+  const row = (l,a,b,cls="") => `<tr class="${cls}"><td>${l}</td><td class="mono colA">${a}</td><td class="mono colB">${b}</td></tr>`;
+  const basisA = taschengeldBasis(state.settings.baseA), basisB = taschengeldBasis(state.settings.baseB);
+  return `<div class="card">
+    <h2>Rechenweg ${MONTHS[sel]}</h2>
+    <table class="calc">
+      <tr style="color:var(--muted); font-size:11.5px"><td></td><td style="text-align:right" class="colA"><b>${esc(nameA)}</b></td><td style="text-align:right" class="colB"><b>${esc(nameB)}</b></td></tr>
+      <tr class="head"><td colspan="3">Einzahlung ins Gemeinschaftskonto</td></tr>
+      ${row("Netto (Vollzeit × % oder manuell)", fmt2(r.a.netto), fmt2(r.b.netto))}
+      ${row("+ Elterngeld", fmt2(r.a.eg), fmt2(r.b.eg))}
+      <tr><td>+ Kindergeld (gesamt)</td><td colspan="2" class="mono colGk" style="text-align:right">${fmt2(r.kg)}</td></tr>
+      <tr class="head"><td colspan="3">Freizeitgeld (% von Vollzeitgehalt − AG-Zuschuss PKV)</td></tr>
+      ${row("Vollzeitgehalt", fmt2(num(state.settings.baseA.gehalt)), fmt2(num(state.settings.baseB.gehalt)))}
+      ${row("− AG-Zuschuss PKV", fmt2(-num(state.settings.baseA.agZuschussPkv)), fmt2(-num(state.settings.baseB.agZuschussPkv)))}
+      ${row("= Freizeitgeld-Basis", fmt2(basisA), fmt2(basisB))}
+      ${row(`Taschengeld (${num(state.settings.taschengeldPct)} % davon)`, fmt2(r.taschengeldA), fmt2(r.taschengeldB))}
+      ${row("+ Sonderzahlung", fmt2(r.sonderA), fmt2(r.sonderB))}
+      ${row("= Zufluss privates Konto", fmt2(r.kontoA), fmt2(r.kontoB), "strong sep")}
+    </table>
+    <p class="muted colGk" style="margin-top:10px">Rest im Gemeinschaftskonto: <b class="mono">${fmt2(r.gkRest)}</b> (für gemeinsame Ausgaben, Rücklagen o. Ä. — siehe „Verwendung des Rests")</p>
+  </div>`;
+}
+function partnerCard(p, name, col, soft){
+  const d = state.months[sel][p];
+  const showPct = d.ezStatus !== "elternzeit";
+  return `<div class="card partner">
+    <div class="head" style="background:${soft}; color:${col}">
+      <span>${esc(name)}</span>
+      <span class="net mono" id="net-${p}"></span>
+    </div>
+    <div class="body">
+      ${selectField("Erwerbsstatus", p+".ezStatus", d.ezStatus, EZ_STATUS)}
+      ${showPct
+        ? field("Gehalt in % vom Vollzeitgehalt", p+".pct", d.pct, "%")
+        : `<label class="f"><span class="lab">Gehalt in % vom Vollzeitgehalt</span><span class="inwrap" style="opacity:.5"><input disabled value="0"><span class="suf">%</span></span></label>`}
+      <label class="f full">
+        <span class="lab">Netto manuell — folgt automatisch dem %-Wert, hier für Stichtags-Monate überschreibbar</span>
+        <span class="inwrap"><input type="text" inputmode="decimal" data-path="${p}.nettoManuell" value="${esc(d.nettoManuell ?? "")}" placeholder="leer = automatisch"><span class="suf">€</span></span>
+      </label>
+    </div>
+  </div>`;
+}
+function sonstigeCardHTML(){
+  const m = state.months[sel];
+  const {nameA, nameB} = state.settings;
+  return `<div class="card partner">
+    <div class="head" style="background:var(--sonst-soft); color:var(--sonst)">
+      <span>Sonstige Einnahmen</span>
+    </div>
+    <div style="padding:12px 14px">
+      <p class="muted" style="margin:0 0 8px">Fließt zusätzlich zu den Gehältern ins Gemeinschaftskonto. PKV läuft nur noch über Sonderzahlungen (siehe unten).</p>
+      ${field("Kindergeld gesamt", "kindergeld", m.kindergeld)}
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px">
+        ${selectField("Elterngeld-Art "+nameA, "a.egTyp", m.a.egTyp, EG_TYPES)}
+        ${field("Elterngeld "+nameA, "a.elterngeld", m.a.elterngeld)}
+        ${selectField("Elterngeld-Art "+nameB, "b.egTyp", m.b.egTyp, EG_TYPES)}
+        ${field("Elterngeld "+nameB, "b.elterngeld", m.b.elterngeld)}
+      </div>
+    </div>
+  </div>`;
+}
+function sonderCardHTML(){
+  const m = state.months[sel];
+  const {nameA, nameB} = state.settings;
+  return `<div class="card">
+    <h2>Sonderzahlungen ${MONTHS[sel]}</h2>
+    <p class="muted" style="margin:0 0 8px">Zusätzliche Überweisung vom Gemeinschaftskonto an eine Person — z. B. Ausgleich für die Vorauszahlung der privaten Krankenkasse.</p>
+    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
+      ${field("An "+nameA, "sonderA", m.sonderA)}
+      ${field("An "+nameB, "sonderB", m.sonderB)}
+      <label class="f full"><span class="lab">Notiz (${nameA})</span><span class="inwrap txt"><input type="text" data-path="sonderAnotiz" value="${esc(m.sonderAnotiz||"")}" placeholder="z. B. PKV-Vorauszahlung Q1"></span></label>
+      <label class="f full"><span class="lab">Notiz (${nameB})</span><span class="inwrap txt"><input type="text" data-path="sonderBnotiz" value="${esc(m.sonderBnotiz||"")}" placeholder="z. B. Zahnarzt-Zuzahlung"></span></label>
+    </div>
+  </div>`;
+}
+function restPostenCardHTML(){
+  const m = state.months[sel];
+  const r = calcMonth(m, state.settings);
+  const list = m.restPosten || [];
+  const sum = list.reduce((s,x) => s+num(x.betrag), 0);
+  const frei = r.gkRest - sum;
+  const rows = list.map((it,i) => `
+    <div style="display:flex; gap:8px; align-items:center; margin-bottom:8px">
+      <span style="flex:1.3">${field("", `restPosten.${i}.label`, it.label, "txt")}</span>
+      <span style="flex:0.9">${field("", `restPosten.${i}.betrag`, it.betrag)}</span>
+      <button type="button" data-restdel="${i}" aria-label="Position entfernen"
+        style="border:0; background:#F3F5F8; color:var(--bad); width:32px; height:32px; border-radius:9px; font-size:15px; cursor:pointer; flex:0 0 auto">✕</button>
+    </div>`).join("");
+  return `<div class="card">
+    <h2>Verwendung des Rests</h2>
+    <p class="muted" style="margin:0 0 10px">Dokumentiere, wofür das übrige Gemeinschaftskonto-Geld gedacht ist — z. B. Wohnen, PKV. Rein informativ, ändert den Ausgleich nicht.</p>
+    <div id="restRows">${rows}</div>
+    <button class="btn" id="restAdd">+ Position hinzufügen</button>
+    <div class="sumrow" style="margin-top:12px; padding-top:10px; border-top:1.5px solid var(--line); display:flex; justify-content:space-between; font-size:13.5px">
+      <span class="muted">Verplant</span><b class="mono">${fmt2(sum)}</b>
+    </div>
+    <div class="sumrow" style="display:flex; justify-content:space-between; font-size:13.5px; margin-top:4px">
+      <span class="muted">Nicht verplant</span><b class="mono" style="color:${frei < -0.5 ? "var(--bad)" : "var(--gk)"}">${fmt2(frei)}</b>
+    </div>
+  </div>`;
+}
+function renderMonat(){
+  const view = resetView();
+  const s = state.settings;
+  view.innerHTML = `
+    <div class="baseBtns">
+      <button class="baseBtn" id="baseA" style="background:var(--a-soft); color:var(--a)">${GEAR} ${esc(s.nameA)} · Grundwerte</button>
+      <button class="baseBtn" id="baseB" style="background:var(--b-soft); color:var(--b)">${GEAR} ${esc(s.nameB)} · Grundwerte</button>
+    </div>
+    <div class="yearBar">
+      <button id="yearPrev" aria-label="Vorheriges Jahr">‹</button>
+      <span class="ylabel mono" id="yearLabel">${esc(s.year)}</span>
+      <button id="yearNext" aria-label="Nächstes Jahr">›</button>
+    </div>
+    <div class="chips" id="chips">${chipsHTML()}</div>
+    <div id="accounts">${accountsHTML()}</div>
+    <div id="flow">${flowHTML()}</div>
+    ${partnerCard("a", s.nameA, "var(--a)", "var(--a-soft)")}
+    ${partnerCard("b", s.nameB, "var(--b)", "var(--b-soft)")}
+    <div id="sonstige">${sonstigeCardHTML()}</div>
+    <div id="sonder">${sonderCardHTML()}</div>
+    <div id="restposten">${restPostenCardHTML()}</div>
+    <button class="btn" id="copyFwd" ${sel===11?"disabled":""}>„${MONTHS[sel]}" für alle Folgemonate übernehmen</button>
+    <div style="height:14px"></div>
+    <div id="calcTable">${calcTableHTML()}</div>
+    <p class="muted" style="padding:0 4px 8px">
+      Taschengeld richtet sich immer nach dem vollen Vollzeitgehalt (abzüglich AG-Zuschuss PKV) — bleibt in Elternzeit/Teilzeit also unverändert. So trägt es automatisch zur Entschädigung für reduziertes Erwerbseinkommen bei.
+    </p>`;
+  updateComputed();
+
+  $("#baseA").addEventListener("click", () => openBaseSheet("a"));
+  $("#baseB").addEventListener("click", () => openBaseSheet("b"));
+  $("#yearPrev").addEventListener("click", () => { s.year = String(num(s.year)-1); save(); $("#yearLabel").textContent = s.year; updateHeader(); });
+  $("#yearNext").addEventListener("click", () => { s.year = String(num(s.year)+1); save(); $("#yearLabel").textContent = s.year; updateHeader(); });
+  $("#chips").addEventListener("click", e => {
+    const c = e.target.closest("[data-month]");
+    if(c){ sel = +c.dataset.month; renderMonat(); window.scrollTo({top:0}); }
+  });
+  $("#copyFwd").addEventListener("click", () => {
+    state.months = state.months.map((mm,i)=> i>sel ? JSON.parse(JSON.stringify(state.months[sel])) : mm);
+    save(); updateComputed();
+    toast(`${MONTHS[sel]} in ${11-sel} Folgemonate kopiert`);
+  });
+  $("#restAdd").addEventListener("click", () => {
+    state.months[sel].restPosten.push({label:"", betrag:"0"});
+    save(); renderMonat();
+  });
+  view.addEventListener("click", e => {
+    const del = e.target.closest("[data-restdel]");
+    if(del){
+      state.months[sel].restPosten.splice(+del.dataset.restdel, 1);
+      save(); renderMonat();
+    }
+  });
+  view.addEventListener("input", onDataInput);
+  view.addEventListener("change", onDataInput);
+}
+function onDataInput(e){
+  const el = e.target.closest("[data-path]");
+  if(!el) return;
+  const parts = el.dataset.path.split(".");
+  if(parts.length === 3 && parts[0] === "restPosten"){
+    const [, idx, key] = parts;
+    state.months[sel].restPosten[+idx][key] = el.value;
+    save(); updateComputed(); return;
+  }
+  if(parts.length === 2){
+    const [p, key] = parts;
+    const mp = state.months[sel][p];
+    mp[key] = el.value;
+    if(key === "ezStatus"){
+      if(el.value === "arbeit") mp.pct = "100";
+      else if(el.value === "teilzeit" && (num(mp.pct) === 0 || num(mp.pct) === 100)) mp.pct = "50";
+      mp.nettoManuell = mp.ezStatus === "elternzeit" ? "0" : String(Math.round(num(baseOf(p).gehalt) * num(mp.pct) / 100));
+      save(); renderMonat(); return;
+    }
+    if(key === "pct"){
+      mp.nettoManuell = String(Math.round(num(baseOf(p).gehalt) * num(el.value) / 100));
+      const manualInput = document.querySelector(`[data-path="${p}.nettoManuell"]`);
+      if(manualInput) manualInput.value = mp.nettoManuell;
+      save(); updateComputed(); return;
+    }
+    if(key === "egTyp"){
+      mp.elterngeld = EG_DEFAULTS[el.value] ?? mp.elterngeld;
+      save(); renderMonat(); return;
+    }
+  } else {
+    state.months[sel][parts[0]] = el.value;
+  }
+  save(); updateComputed();
+}
+function chipsHTML(){
+  const rs = results();
+  return MONTHS_SHORT.map((mn,i)=>{
+    const bad = rs[i].gkRest < -0.5;
+    return `<button class="chip${i===sel?" active":""}" data-month="${i}">
+      <b>${mn}</b><span class="mono" style="color:${bad?"var(--bad)":"var(--gk)"}">${fmt0(rs[i].gkRest)}</span>
+    </button>`;
+  }).join("");
+}
+function updateComputed(){
+  if(tab !== "monat") return;
+  const chips = $("#chips"); if(chips) chips.innerHTML = chipsHTML();
+  const acc = $("#accounts"); if(acc) acc.innerHTML = accountsHTML();
+  const fl = $("#flow"); if(fl) fl.innerHTML = flowHTML();
+  const ct = $("#calcTable"); if(ct) ct.innerHTML = calcTableHTML();
+  ["a","b"].forEach(p => {
+    const el = $("#net-" + p);
+    if(el) el.textContent = "Netto: " + fmt0(nettoOf(p, state.months[sel][p]));
+  });
+  updateRestPosten();
+}
+function updateRestPosten(){
+  const m = state.months[sel];
+  const r = calcMonth(m, state.settings);
+  const sum = (m.restPosten||[]).reduce((s,x)=>s+num(x.betrag),0);
+  const frei = r.gkRest - sum;
+  const box = $("#restposten"); if(!box) return;
+  const rows = box.querySelectorAll(".sumrow b");
+  if(rows[0]) rows[0].textContent = fmt2(sum);
+  if(rows[1]){ rows[1].textContent = fmt2(frei); rows[1].style.color = frei < -0.5 ? "var(--bad)" : "var(--gk)"; }
+}
+
+function renderJahr(){
+  const view = resetView();
+  const rs = results();
+  const {nameA, nameB, year} = state.settings;
+  const maxAbs = Math.max(1, ...rs.map(r => Math.abs(r.gkRest)));
+  const cols = rs.map((r,i)=>{
+    const h = Math.round(Math.abs(r.gkRest)/maxAbs*100);
+    const bad = r.gkRest < -0.5;
+    return `<div class="col" data-month="${i}" role="button" tabindex="0" aria-label="${MONTHS[i]}: ${fmt0(r.gkRest)}">
+      <div class="bar" style="height:${h}%; background:${bad?"var(--bad)":"var(--gk)"}; opacity:${i===sel?1:.55}"></div>
+      <div class="m">${MONTHS_SHORT[i]}</div>
+    </div>`;
+  }).join("");
+  const sumA = rs.reduce((s,r)=>s+r.kontoA,0), sumB = rs.reduce((s,r)=>s+r.kontoB,0), sumGk = rs.reduce((s,r)=>s+r.gkRest,0);
+  const list = rs.map((r,i)=>`<li data-month="${i}">
+      <span class="dot" style="background:${r.gkRest<-0.5?"var(--bad)":"var(--gk)"}"></span>
+      <span>${MONTHS[i]}</span>
+      <span class="muted" style="font-size:12px">${esc(nameA)} ${fmt0(r.kontoA)} · ${esc(nameB)} ${fmt0(r.kontoB)}</span>
+      <span class="amt mono">${fmt0(r.gkRest)}</span>
+    </li>`).join("");
+  view.innerHTML = `
+    <div class="card">
+      <h2>Gemeinschaftskonto im Jahresverlauf ${esc(year)}</h2>
+      <p class="muted" style="margin:0">Rest nach allen Auszahlungen. Tippen öffnet den Monat.</p>
+      <div class="chart">${cols}</div>
+    </div>
+    <div class="card">
+      <h2>Jahressummen</h2>
+      <p style="margin:0 0 8px; font-size:14px">Gemeinschaftskonto-Rest gesamt: <b class="mono colGk">${fmt2(sumGk)}</b></p>
+      <p style="margin:0 0 4px; font-size:14px">${esc(nameA)}s Konto gesamt: <b class="mono colA">${fmt2(sumA)}</b></p>
+      <p style="margin:0; font-size:14px">${esc(nameB)}s Konto gesamt: <b class="mono colB">${fmt2(sumB)}</b></p>
+      <ul class="ylist">${list}</ul>
+    </div>`;
+  view.addEventListener("click", e => {
+    const el = e.target.closest("[data-month]");
+    if(el){ sel = +el.dataset.month; setTab("monat"); }
+  });
+}
+
+function renderMehr(){
+  const view = resetView();
+  const s = state.settings;
+  view.innerHTML = `
+    <div class="card">
+      <h2>Namen & Jahr</h2>
+      <div style="display:grid; grid-template-columns:1fr 1fr 88px; gap:10px">
+        <label class="f"><span class="lab" style="color:var(--a)">Partner A</span><input class="plain" data-set="nameA" value="${esc(s.nameA)}"></label>
+        <label class="f"><span class="lab" style="color:var(--b)">Partnerin B</span><input class="plain" data-set="nameB" value="${esc(s.nameB)}"></label>
+        <label class="f"><span class="lab">Jahr</span><input class="plain" data-set="year" inputmode="numeric" value="${esc(s.year)}"></label>
+      </div>
+      <p class="muted" style="margin:8px 0 0">Gehalt, AG-Zuschuss PKV und Freizeitgeld stellst du über die Grundwerte-Buttons ein, Kindergeld/Elterngeld unter „Sonstige Einnahmen".</p>
+    </div>
+    <div class="card">
+      <h2>Sichern & Wiederherstellen</h2>
+      <p class="muted" style="margin:0 0 8px">Die App speichert automatisch auf diesem Gerät. Da Safari lokale Daten löschen kann, regelmäßig ein Backup kopieren (z. B. in Notizen).</p>
+      <textarea class="io" id="ioText" placeholder="Export erzeugt hier den Backup-Text. Zum Wiederherstellen gespeicherten Text einfügen und „Importieren" tippen."></textarea>
+      <div class="rowbtns">
+        <button class="btn primary" id="btnExport">Backup kopieren</button>
+        <button class="btn" id="btnImport">Importieren</button>
+      </div>
+    </div>
+    <div class="card">
+      <h2>Zurücksetzen</h2>
+      <button class="btn danger" id="btnReset">Alle Daten löschen und neu starten</button>
+    </div>
+    <p class="muted" style="text-align:center; padding-bottom:10px">Fairteiler · läuft komplett lokal, keine Daten verlassen das Gerät.</p>`;
+
+  view.addEventListener("input", e => {
+    const el = e.target.closest("[data-set]");
+    if(el){ s[el.dataset.set] = el.value; save(); updateHeader(); }
+  });
+  $("#btnExport").addEventListener("click", async () => {
+    const txt = JSON.stringify(state, null, 2);
+    $("#ioText").value = txt;
+    try{ await navigator.clipboard.writeText(txt); toast("Backup in die Zwischenablage kopiert"); }
+    catch(e){ $("#ioText").select(); toast("Bitte Text manuell kopieren"); }
+  });
+  $("#btnImport").addEventListener("click", () => {
+    try{
+      const p = JSON.parse($("#ioText").value);
+      if(!p.months || p.months.length !== 12) throw 0;
+      state = mergeState(p);
+      save(); toast("Backup importiert"); renderMehr(); updateHeader();
+    }catch(e){ toast("Import fehlgeschlagen – kein gültiges Backup"); }
+  });
+  $("#btnReset").addEventListener("click", () => {
+    if(confirm("Wirklich alle Daten löschen?")){
+      localStorage.removeItem(STORE_KEY);
+      state = freshState(); save(); toast("Zurückgesetzt"); renderMehr(); updateHeader();
+    }
+  });
+}
+
+const TABS = [
+  ["monat","Monat",'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>'],
+  ["jahr","Jahr",'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-8M22 20H2"/></svg>'],
+  ["mehr","Mehr",'<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>']
+];
+function renderTabbar(){
+  $("#tabbar").innerHTML = TABS.map(([id,label,icon]) =>
+    `<button data-tab="${id}" class="${tab===id?"on":""}" aria-label="${label}">${icon}${label}</button>`).join("");
+}
+function setTab(t){
+  tab = t;
+  renderTabbar();
+  if(t==="monat") renderMonat();
+  else if(t==="jahr") renderJahr();
+  else renderMehr();
+  window.scrollTo({top:0});
+}
+function updateHeader(){
+  $("#headSub").textContent = `${state.settings.nameA} & ${state.settings.nameB} · ${state.settings.year} · Drei-Konten-Modell`;
+}
+document.getElementById("tabbar").addEventListener("click", e => {
+  const b = e.target.closest("[data-tab]");
+  if(b) setTab(b.dataset.tab);
+});
+
+updateHeader();
+setTab("monat");
+
+if("serviceWorker" in navigator){
+  window.addEventListener("load", () => navigator.serviceWorker.register("./sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>

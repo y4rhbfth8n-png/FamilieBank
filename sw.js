@@ -1,6 +1,6 @@
 // Fairteiler Service Worker – Version bei jedem Update hochzählen,
 // damit installierte Geräte die neue Fassung laden.
-const CACHE = "fairteiler-v18";
+const CACHE = "fairteiler-v19";
 const ASSETS = ["./", "./index.html", "./manifest.webmanifest", "./icon-192.png", "./icon-512.png", "./apple-touch-icon.png"];
 
 self.addEventListener("install", (e) => {

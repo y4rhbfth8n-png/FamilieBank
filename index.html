@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Fairteiler – Drei-Konten-Modell</title>
-<meta name="description" content="Gemeinschaftskonto, Taschengeld und Sonderzahlungen zwischen Andi und Tami">
+<meta name="description" content="Gemeinschaftskonto und Taschengeld zwischen Andi und Tami">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -176,12 +176,12 @@ const EZ_STATUS = [["arbeit","voll berufstätig"],["elternzeit","Elternzeit (Mon
 const EG_DEFAULTS = { kein:"0", basis:"2100", plus:"1050", bonus:"1050" };
 
 const FLOW_COLORS = { nettoA:"#1E6FD9", nettoB:"#7A3FA6", eg:"#2F9257", kg:"#6BB98A",
-                       tgA:"#1E6FD9", tgB:"#7A3FA6", sonder:"#B8862F", rest:"#D9DEE6" };
+                       tgA:"#1E6FD9", tgB:"#7A3FA6", rest:"#D9DEE6" };
 
 const defaultMonthPartner = () => ({ ezStatus:"arbeit", pct:"100", nettoManuell:"", egTyp:"kein", elterngeld:"0" });
 const defaultRestPosten = () => ([{label:"Wohnen", betrag:"0"}, {label:"PKV", betrag:"0"}]);
 const makeMonth = () => ({ a: defaultMonthPartner(), b: defaultMonthPartner(), kindergeld:"518",
-  sonderA:"0", sonderAnotiz:"", sonderB:"0", sonderBnotiz:"", restPosten: defaultRestPosten() });
+  restPosten: defaultRestPosten() });
 
 function freshState(){
   return {
@@ -221,9 +221,14 @@ function mergeState(p){
     if(base.agZuschussPkv === undefined) base.agZuschussPkv = "0";
   });
   delete p.settings.immobilie;
-  p.months = p.months.map(m => ({ ...makeMonth(), ...m,
-    a:{...defaultMonthPartner(), ...m.a}, b:{...defaultMonthPartner(), ...m.b},
-    restPosten: Array.isArray(m.restPosten) && m.restPosten.length ? m.restPosten : defaultRestPosten() }));
+  p.months = p.months.map(m => {
+    const mm = { ...makeMonth(), ...m,
+      a:{...defaultMonthPartner(), ...m.a}, b:{...defaultMonthPartner(), ...m.b},
+      restPosten: Array.isArray(m.restPosten) && m.restPosten.length ? m.restPosten : defaultRestPosten() };
+    // Sonderzahlungen gibt es nicht mehr – alte Werte aus Backups verwerfen.
+    delete mm.sonderA; delete mm.sonderAnotiz; delete mm.sonderB; delete mm.sonderBnotiz;
+    return mm;
+  });
   return p;
 }
 function save(){ try{ localStorage.setItem(STORE_KEY, JSON.stringify(state)); }catch(e){} }
@@ -262,16 +267,15 @@ function calcMonth(m, st){
   // Zuschuss der Person sonst einen stillen Vorteil verschafft, den der andere Partner nicht hat).
   const taschengeldA = tgPct * taschengeldBasis(st.baseA);
   const taschengeldB = tgPct * taschengeldBasis(st.baseB);
-  const sonderA = num(m.sonderA), sonderB = num(m.sonderB);
 
   const gkIn = a.netto + b.netto + a.eg + b.eg + kg;
-  const gkOut = taschengeldA + taschengeldB + sonderA + sonderB;
+  const gkOut = taschengeldA + taschengeldB;
   const gkRest = gkIn - gkOut;
 
-  const kontoA = taschengeldA + sonderA;
-  const kontoB = taschengeldB + sonderB;
+  const kontoA = taschengeldA;
+  const kontoB = taschengeldB;
 
-  return { a, b, kg, taschengeldA, taschengeldB, sonderA, sonderB,
+  return { a, b, kg, taschengeldA, taschengeldB,
            gkIn, gkOut, gkRest, kontoA, kontoB };
 }
 const results = () => state.months.map(m => calcMonth(m, state.settings));
@@ -301,8 +305,41 @@ function resetView(){
   view.replaceWith(clone);
   return clone;
 }
-const GEAR = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>';
+const GEAR = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>';
 
+function sheetBodyHTML(p){
+  const s = state.settings;
+  const name = p === "a" ? s.nameA : s.nameB;
+  const base = baseOf(p);
+  const d = state.months[sel][p];
+  const showPct = d.ezStatus !== "elternzeit";
+  return `
+    <h3 style="margin-top:12px">${MONTHS[sel]} ${esc(s.year)}</h3>
+    <p class="muted" style="margin:2px 0 0">Gilt nur für diesen Monat. <b class="mono" id="sheetNetto" style="color:var(--ink)"></b></p>
+    <div class="grid">
+      ${selectField("Erwerbsstatus", p+".ezStatus", d.ezStatus, EZ_STATUS)}
+      ${showPct
+        ? field("Gehalt in % vom Vollzeitgehalt", p+".pct", d.pct, "%")
+        : `<label class="f"><span class="lab">Gehalt in % vom Vollzeitgehalt</span><span class="inwrap" style="opacity:.5"><input disabled value="0"><span class="suf">%</span></span></label>`}
+      <label class="f full">
+        <span class="lab">Netto manuell — folgt automatisch dem %-Wert, hier für Stichtags-Monate überschreibbar</span>
+        <span class="inwrap"><input type="text" inputmode="decimal" data-path="${p}.nettoManuell" value="${esc(d.nettoManuell ?? "")}" placeholder="leer = automatisch"><span class="suf">€</span></span>
+      </label>
+    </div>
+
+    <h3>Grundwerte (alle Monate)</h3>
+    <p class="muted" style="margin:2px 0 0">Das „Vollzeitgehalt" ist die Referenz für Monatsgehalt UND Freizeitgeld — bleibt also auch in Elternzeit gleich.</p>
+    <div class="grid" style="grid-template-columns:1fr">
+      ${field("Vollzeitgehalt netto (bei 100 %)", p+".gehalt", base.gehalt, "€", "data-base")}
+      ${field("AG-Zuschuss PKV / Monat", p+".agZuschussPkv", base.agZuschussPkv, "€", "data-base")}
+    </div>
+    <p class="muted" style="margin:6px 0 0">Der AG-Zuschuss (Anteil der PKV, den der Arbeitgeber übernimmt) wird nur von der Freizeitgeld-Basis abgezogen, nicht vom tatsächlichen Netto.</p>
+
+    <h3>Freizeitgeld</h3>
+    <p class="muted" style="margin:2px 0 0">Anteil von (Vollzeitgehalt − AG-Zuschuss), der monatlich vom Gemeinschaftskonto auf ${esc(name)}s eigenes Konto wandert. Gilt für beide gleichermaßen.</p>
+    <input type="range" min="0" max="100" value="${num(s.taschengeldPct)}" data-tg style="width:100%; margin-top:8px">
+    <p class="muted" id="tgSheetLabel" style="text-align:center; margin:4px 0 0; font-size:14px; font-weight:700; color:var(--ink)"></p>`;
+}
 function openBaseSheet(p){
   const s = state.settings;
   const name = p === "a" ? s.nameA : s.nameB;
@@ -310,37 +347,37 @@ function openBaseSheet(p){
   const base = baseOf(p);
   const ov = document.createElement("div");
   ov.className = "overlay";
-  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="Grundeinstellungen ${esc(name)}">
-    <h2><span style="color:${col}">Grundeinstellungen · ${esc(name)}</span><button class="x" aria-label="Schließen">✕</button></h2>
-    <p class="muted" style="margin:6px 0 0">Gilt für alle Monate. Das „Vollzeitgehalt" ist die Referenz für Monatsgehalt UND Freizeitgeld — bleibt also auch in Elternzeit gleich.</p>
-    <div class="grid" style="grid-template-columns:1fr">
-      ${field("Vollzeitgehalt netto (bei 100 %)", p+".gehalt", base.gehalt, "€", "data-base")}
-    </div>
-    <h3>Arbeitgeberzuschuss PKV</h3>
-    <p class="muted" style="margin:2px 0 0">Anteil der privaten Krankenversicherung, den der Arbeitgeber direkt übernimmt. Wird nur von der Freizeitgeld-Basis abgezogen, nicht vom tatsächlichen Netto.</p>
-    <div class="grid" style="grid-template-columns:1fr; margin-top:8px">
-      ${field("AG-Zuschuss PKV / Monat", p+".agZuschussPkv", base.agZuschussPkv, "€", "data-base")}
-    </div>
-    <h3>Freizeitgeld</h3>
-    <p class="muted" style="margin:2px 0 0">Anteil von (Vollzeitgehalt − AG-Zuschuss), der monatlich vom Gemeinschaftskonto auf ${esc(name)}s eigenes Konto wandert. Gilt für beide gleichermaßen.</p>
-    <input type="range" min="0" max="100" value="${num(s.taschengeldPct)}" data-tg style="width:100%; margin-top:8px">
-    <p class="muted" id="tgSheetLabel" style="text-align:center; margin:4px 0 0; font-size:14px; font-weight:700; color:var(--ink)"></p>
+  ov.innerHTML = `<div class="sheet" role="dialog" aria-label="Einstellungen ${esc(name)}">
+    <h2><span style="color:${col}; display:flex; align-items:center; gap:7px">${GEAR} ${esc(name)}</span><button class="x" aria-label="Schließen">✕</button></h2>
+    <div id="sheetBody">${sheetBodyHTML(p)}</div>
   </div>`;
   document.body.appendChild(ov);
-  const updTgLabel = () => {
+  const updLabels = () => {
     const amt = num(s.taschengeldPct)/100 * taschengeldBasis(base);
-    ov.querySelector("#tgSheetLabel").textContent = `${num(s.taschengeldPct)} % von ${fmt0(taschengeldBasis(base))} → ${fmt0(amt)} / Monat für ${name}`;
+    const t = ov.querySelector("#tgSheetLabel");
+    if(t) t.textContent = `${num(s.taschengeldPct)} % von ${fmt0(taschengeldBasis(base))} → ${fmt0(amt)} / Monat für ${name}`;
+    const n = ov.querySelector("#sheetNetto");
+    if(n) n.textContent = "Netto: " + fmt0(nettoOf(p, state.months[sel][p]));
   };
-  updTgLabel();
+  const renderBody = () => { ov.querySelector("#sheetBody").innerHTML = sheetBodyHTML(p); updLabels(); };
+  updLabels();
   const close = () => { ov.remove(); if(tab==="monat") updateComputed(); };
   ov.addEventListener("click", e => { if(e.target === ov) close(); });
   ov.querySelector(".x").addEventListener("click", close);
-  ov.addEventListener("input", e => {
+  const onSheetInput = e => {
+    const pEl = e.target.closest("[data-path]");
+    if(pEl){
+      onDataInput(e);
+      if(pEl.dataset.path.endsWith(".ezStatus")) renderBody(); else updLabels();
+      return;
+    }
     const bEl = e.target.closest("[data-base]");
-    if(bEl){ const [pp, key] = bEl.dataset.base.split("."); baseOf(pp)[key] = bEl.value; updTgLabel(); save(); if(tab==="monat") updateComputed(); return; }
+    if(bEl){ const [pp, key] = bEl.dataset.base.split("."); baseOf(pp)[key] = bEl.value; updLabels(); save(); if(tab==="monat") updateComputed(); return; }
     const tgEl = e.target.closest("[data-tg]");
-    if(tgEl){ s.taschengeldPct = tgEl.value; updTgLabel(); save(); if(tab==="monat") updateComputed(); }
-  });
+    if(tgEl){ s.taschengeldPct = tgEl.value; updLabels(); save(); if(tab==="monat") updateComputed(); }
+  };
+  ov.addEventListener("input", onSheetInput);
+  ov.addEventListener("change", onSheetInput);
 }
 
 function accountsHTML(){
@@ -357,12 +394,12 @@ function accountsHTML(){
       <div class="accCard" style="background:var(--a-soft); color:var(--a)">
         <div class="lab">${esc(nameA)}s Konto</div>
         <div class="amt mono">${fmt2(r.kontoA)}</div>
-        <div class="sub">Taschengeld ${fmt0(r.taschengeldA)}${r.sonderA?` + Sonder ${fmt0(r.sonderA)}`:""}</div>
+        <div class="sub">Taschengeld ${fmt0(r.taschengeldA)}</div>
       </div>
       <div class="accCard" style="background:var(--b-soft); color:var(--b)">
         <div class="lab">${esc(nameB)}s Konto</div>
         <div class="amt mono">${fmt2(r.kontoB)}</div>
-        <div class="sub">Taschengeld ${fmt0(r.taschengeldB)}${r.sonderB?` + Sonder ${fmt0(r.sonderB)}`:""}</div>
+        <div class="sub">Taschengeld ${fmt0(r.taschengeldB)}</div>
       </div>
     </div>
   </div>`;
@@ -438,7 +475,6 @@ function flowHTML(){
   const right = [
     {v:r.taschengeldA, c:FLOW_COLORS.tgA, l:"Taschengeld "+nameA},
     {v:r.taschengeldB, c:FLOW_COLORS.tgB, l:"Taschengeld "+nameB},
-    {v:r.sonderA+r.sonderB, c:FLOW_COLORS.sonder, l:"Sonderzahlungen"},
     ...restItems,
     {v:restFrei, c:"#9AA3B2", l:"Frei (nicht verplant)"},
   ].filter(x => x.v > 0.5);
@@ -516,30 +552,9 @@ function calcTableHTML(){
       ${row("− AG-Zuschuss PKV", fmt2(-num(state.settings.baseA.agZuschussPkv)), fmt2(-num(state.settings.baseB.agZuschussPkv)))}
       ${row("= Freizeitgeld-Basis", fmt2(basisA), fmt2(basisB))}
       ${row(`Taschengeld (${num(state.settings.taschengeldPct)} % davon)`, fmt2(r.taschengeldA), fmt2(r.taschengeldB))}
-      ${row("+ Sonderzahlung", fmt2(r.sonderA), fmt2(r.sonderB))}
       ${row("= Zufluss privates Konto", fmt2(r.kontoA), fmt2(r.kontoB), "strong sep")}
     </table>
     <p class="muted colGk" style="margin-top:10px">Rest im Gemeinschaftskonto: <b class="mono">${fmt2(r.gkRest)}</b> (für gemeinsame Ausgaben, Rücklagen o. Ä. — siehe „Verwendung des Rests")</p>
-  </div>`;
-}
-function partnerCard(p, name, col, soft){
-  const d = state.months[sel][p];
-  const showPct = d.ezStatus !== "elternzeit";
-  return `<div class="card partner">
-    <div class="head" style="background:${soft}; color:${col}">
-      <span>${esc(name)}</span>
-      <span class="net mono" id="net-${p}"></span>
-    </div>
-    <div class="body">
-      ${selectField("Erwerbsstatus", p+".ezStatus", d.ezStatus, EZ_STATUS)}
-      ${showPct
-        ? field("Gehalt in % vom Vollzeitgehalt", p+".pct", d.pct, "%")
-        : `<label class="f"><span class="lab">Gehalt in % vom Vollzeitgehalt</span><span class="inwrap" style="opacity:.5"><input disabled value="0"><span class="suf">%</span></span></label>`}
-      <label class="f full">
-        <span class="lab">Netto manuell — folgt automatisch dem %-Wert, hier für Stichtags-Monate überschreibbar</span>
-        <span class="inwrap"><input type="text" inputmode="decimal" data-path="${p}.nettoManuell" value="${esc(d.nettoManuell ?? "")}" placeholder="leer = automatisch"><span class="suf">€</span></span>
-      </label>
-    </div>
   </div>`;
 }
 function sonstigeCardHTML(){
@@ -550,7 +565,7 @@ function sonstigeCardHTML(){
       <span>Sonstige Einnahmen</span>
     </div>
     <div style="padding:12px 14px">
-      <p class="muted" style="margin:0 0 8px">Fließt zusätzlich zu den Gehältern ins Gemeinschaftskonto. PKV läuft nur noch über Sonderzahlungen (siehe unten).</p>
+      <p class="muted" style="margin:0 0 8px">Fließt zusätzlich zu den Gehältern ins Gemeinschaftskonto.</p>
       ${field("Kindergeld gesamt", "kindergeld", m.kindergeld)}
       <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-top:10px">
         ${selectField("Elterngeld-Art "+nameA, "a.egTyp", m.a.egTyp, EG_TYPES)}
@@ -558,20 +573,6 @@ function sonstigeCardHTML(){
         ${selectField("Elterngeld-Art "+nameB, "b.egTyp", m.b.egTyp, EG_TYPES)}
         ${field("Elterngeld "+nameB, "b.elterngeld", m.b.elterngeld)}
       </div>
-    </div>
-  </div>`;
-}
-function sonderCardHTML(){
-  const m = state.months[sel];
-  const {nameA, nameB} = state.settings;
-  return `<div class="card">
-    <h2>Sonderzahlungen ${MONTHS[sel]}</h2>
-    <p class="muted" style="margin:0 0 8px">Zusätzliche Überweisung vom Gemeinschaftskonto an eine Person — z. B. Ausgleich für die Vorauszahlung der privaten Krankenkasse.</p>
-    <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px">
-      ${field("An "+nameA, "sonderA", m.sonderA)}
-      ${field("An "+nameB, "sonderB", m.sonderB)}
-      <label class="f full"><span class="lab">Notiz (${nameA})</span><span class="inwrap txt"><input type="text" data-path="sonderAnotiz" value="${esc(m.sonderAnotiz||"")}" placeholder="z. B. PKV-Vorauszahlung Q1"></span></label>
-      <label class="f full"><span class="lab">Notiz (${nameB})</span><span class="inwrap txt"><input type="text" data-path="sonderBnotiz" value="${esc(m.sonderBnotiz||"")}" placeholder="z. B. Zahnarzt-Zuzahlung"></span></label>
     </div>
   </div>`;
 }
@@ -606,8 +607,8 @@ function renderMonat(){
   const s = state.settings;
   view.innerHTML = `
     <div class="baseBtns">
-      <button class="baseBtn" id="baseA" style="background:var(--a-soft); color:var(--a)">${GEAR} ${esc(s.nameA)} · Grundwerte</button>
-      <button class="baseBtn" id="baseB" style="background:var(--b-soft); color:var(--b)">${GEAR} ${esc(s.nameB)} · Grundwerte</button>
+      <button class="baseBtn" id="baseA" style="background:var(--a-soft); color:var(--a)">${GEAR} ${esc(s.nameA)}</button>
+      <button class="baseBtn" id="baseB" style="background:var(--b-soft); color:var(--b)">${GEAR} ${esc(s.nameB)}</button>
     </div>
     <div class="yearBar">
       <button id="yearPrev" aria-label="Vorheriges Jahr">‹</button>
@@ -617,10 +618,7 @@ function renderMonat(){
     <div class="chips" id="chips">${chipsHTML()}</div>
     <div id="accounts">${accountsHTML()}</div>
     <div id="flow">${flowHTML()}</div>
-    ${partnerCard("a", s.nameA, "var(--a)", "var(--a-soft)")}
-    ${partnerCard("b", s.nameB, "var(--b)", "var(--b-soft)")}
     <div id="sonstige">${sonstigeCardHTML()}</div>
-    <div id="sonder">${sonderCardHTML()}</div>
     <div id="restposten">${restPostenCardHTML()}</div>
     <button class="btn" id="copyFwd" ${sel===11?"disabled":""}>„${MONTHS[sel]}" für alle Folgemonate übernehmen</button>
     <div style="height:14px"></div>
@@ -706,10 +704,6 @@ function updateComputed(){
   const acc = $("#accounts"); if(acc) acc.innerHTML = accountsHTML();
   const fl = $("#flow"); if(fl) fl.innerHTML = flowHTML();
   const ct = $("#calcTable"); if(ct) ct.innerHTML = calcTableHTML();
-  ["a","b"].forEach(p => {
-    const el = $("#net-" + p);
-    if(el) el.textContent = "Netto: " + fmt0(nettoOf(p, state.months[sel][p]));
-  });
   updateRestPosten();
 }
 function updateRestPosten(){
